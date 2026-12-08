@@ -179,7 +179,7 @@ $maintenanceMode = isMaintenanceMode();
                         <?= renderOfficeFeesCardHtml(getDocumentCertificateFeeNotes()) ?>
                     </div>
 
-                    <div class="citizen-service-card__actions w-full pt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+                    <div class="citizen-service-card__actions citizen-service-card__actions--single w-full pt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
 
                         <a href="request.php?type=<?= urlencode($doc['slug']) ?>" class="citizen-service-card__btn citizen-service-card__btn--primary">
                             Request Now

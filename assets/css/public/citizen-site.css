@@ -834,4 +834,9 @@ body.svc-req-modal-open .citizen-site-main {
         height: 0.9375rem;
         flex-shrink: 0;
     }
+
+    /* Single-button cards (Fast-Track certificates): keep the button in the right column. */
+    .special-services-grid .citizen-service-card__actions--single .citizen-service-card__btn--primary {
+        grid-column: 2;
+    }
 }

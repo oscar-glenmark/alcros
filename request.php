@@ -1013,6 +1013,7 @@ $requestDocumentLabel = !empty($draft['document_type'])
     <?php require __DIR__ . '/includes/track_floating.php'; ?>
     <?= scriptTag('public/track-floating.js') ?>
     <?php require __DIR__ . '/includes/privacy_agreement.php'; ?>
+    <?php require __DIR__ . '/includes/announcement_popup.php'; ?>
     <?php require __DIR__ . '/includes/notification_consent.php'; ?>
     <?php if ($showAppointment): ?>
     <script type="application/json" id="alcrosOfficeHolidayConfig"><?= json_encode(officeHolidayClientConfig(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?></script>

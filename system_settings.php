@@ -174,8 +174,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $newValue = trim((string) $_POST[$key]);
                     if (setSettingIfChanged($key, $newValue, $default)) {
                         $settingsChanged = true;
+                        if (str_starts_with($key, 'home_announcement_')) {
+                            $homeAnnouncementChanged = true;
+                        }
                     }
                 }
+            }
+            // New version → citizens see the "Updated Announcement" pop-up once on their next visit.
+            if (!empty($homeAnnouncementChanged)) {
+                setSetting('home_announcement_version', (string) time());
             }
             if (getSetting('maintenance_mode', '0') === '1') {
                 if (setSettingIfChanged('allow_public_requests', '0', $defaults['allow_public_requests'] ?? '1')) {

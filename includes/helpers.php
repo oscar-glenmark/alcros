@@ -4782,7 +4782,7 @@ function alcrosFaviconImg(int $sizePx = 20, string $extraClass = ''): string
 }
 
 /** Staff login in citizen header - desktop (lg+) only; mobile uses More menu / footer. */
-function citizenStaffLoginHeaderLink(string $label = 'Staff Login'): string
+function citizenStaffLoginHeaderLink(string $label = 'Login'): string
 {
     return '<a href="login.php" class="citizen-btn-login hidden lg:inline-block shrink-0">'
         . htmlspecialchars($label, ENT_QUOTES, 'UTF-8')

@@ -10,6 +10,7 @@ if ($code === '') {
 }
 
 rateLimitOrAbort(rateLimitKey('track_appointment', $code), 30, 300, 'Too many tracking lookups. Please wait a few minutes.');
+publicTrackingAbortIfTooManyMisses();
 
 try {
     $pdo = getDB();
@@ -18,6 +19,9 @@ try {
     ensureRejectionReasonColumns($pdo);
 
     $payload = buildPublicAppointmentTrackPayload($pdo, $code);
+    if (empty($payload['found'])) {
+        publicTrackingRecordMiss();
+    }
     apiJsonResponse($payload);
 } catch (Throwable $e) {
     apiError('Unable to load appointment status.', 500);

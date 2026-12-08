@@ -18,7 +18,7 @@ $publicRequestsAllowed = arePublicRequestsAllowed();
 
 // Staff login in header on desktop; mobile uses More menu / footer - never auto-route to the staff dashboard.
 $staffPortalUrl   = 'login.php';
-$staffPortalLabel = 'Staff Login';
+$staffPortalLabel = 'Login';
 $currentPage = basename($_SERVER['PHP_SELF']);
 $documentTypes = getDocumentTypes();
 $year = date('Y');

@@ -20,6 +20,10 @@
     RewriteEngine On
     # Legacy bookmark: track.php?track=... or track.php?code=... → home page tracker
     RewriteRule ^track\.php$ index.php [R=302,L,QSA]
+
+    # Private folders: never serve directly (same list as hiddenSegments in web.config for IIS).
+    # PHP still reads these from disk; IDs/photos are served via file.php after staff login.
+    RewriteRule ^(config|cron|database|deploy|includes|scripts|storage|uploads/ids|uploads/staff)(/|$) - [F,L]
 </IfModule>
 
 # Block Composer installer files if they are ever copied into the web root again.

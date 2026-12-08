@@ -807,6 +807,35 @@ function publicTrackingAppointment(array $row): array
     ];
 }
 
+/**
+ * Brute-force guard for public tracking / cancel endpoints.
+ * Counts lookups of codes that do NOT exist, per IP (shared across request + appointment codes).
+ * Real citizens rarely mistype 20 codes; someone guessing codes hits this quickly.
+ */
+const ALCROS_TRACK_MISS_LIMIT = 20;
+const ALCROS_TRACK_MISS_WINDOW = 900;
+
+function publicTrackingAbortIfTooManyMisses(): void
+{
+    if (!rateLimitIsBlocked(rateLimitKey('track_miss'), ALCROS_TRACK_MISS_LIMIT, ALCROS_TRACK_MISS_WINDOW)) {
+        return;
+    }
+
+    http_response_code(429);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Retry-After: ' . ALCROS_TRACK_MISS_WINDOW);
+    echo json_encode([
+        'ok'    => false,
+        'error' => 'Too many incorrect tracking codes. Please wait 15 minutes and try again.',
+    ]);
+    exit;
+}
+
+function publicTrackingRecordMiss(): void
+{
+    rateLimitRecordFailedAttempt(rateLimitKey('track_miss'), ALCROS_TRACK_MISS_LIMIT, ALCROS_TRACK_MISS_WINDOW);
+}
+
 function protectedUploadUrl(?string $path): ?string
 {
     if ($path === null || trim($path) === '') {

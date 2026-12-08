@@ -20,6 +20,7 @@ if ($code === '' || !in_array($type, ['request', 'appointment'], true)) {
 }
 
 rateLimitOrAbort(rateLimitKey('citizen_cancel', $type . '_' . $code), 8, 900, 'Too many cancel attempts. Please wait and try again.');
+publicTrackingAbortIfTooManyMisses();
 
 try {
     $pdo = getDB();
@@ -27,12 +28,18 @@ try {
     if ($type === 'request') {
         $result = citizenCancelDocumentRequest($pdo, $code);
         if (!$result['ok']) {
+            if (str_contains((string) ($result['error'] ?? ''), 'not found')) {
+                publicTrackingRecordMiss();
+            }
             apiError($result['error'], 409);
         }
         $payload = buildPublicRequestTrackPayload($pdo, $code);
     } else {
         $result = citizenCancelAppointment($pdo, $code);
         if (!$result['ok']) {
+            if (str_contains((string) ($result['error'] ?? ''), 'not found')) {
+                publicTrackingRecordMiss();
+            }
             apiError($result['error'], 409);
         }
         $payload = buildPublicAppointmentTrackPayload($pdo, $code);

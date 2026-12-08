@@ -177,7 +177,7 @@ $sections = [
                         <li><a href="index.php#services" class="hover:text-gold transition">Services</a></li>
                         <li><button type="button" data-open-track class="hover:text-gold transition bg-transparent border-0 p-0 cursor-pointer text-left text-white/75">Track Request</button></li>
                         <li><a href="services.php" class="hover:text-gold transition">All Services</a></li>
-                        <li><a href="<?= htmlspecialchars($staffPortalUrl) ?>" class="hover:text-gold transition"><?= htmlspecialchars($staffPortalLabel) ?></a></li>
+                        <li><a href="login.php" class="hover:text-gold transition">Login</a></li>
                     </ul>
                 </div>
                 <div>

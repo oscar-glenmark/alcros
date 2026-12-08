@@ -150,7 +150,7 @@
         if (!compact) {
             return '';
         }
-        return compact.split('').join('  ');
+        return compact.split('').join('   ');
     }
 
     /** @param {boolean} [whileTyping] When true, keep edge spaces while the user is typing multi-word values. */
@@ -203,6 +203,7 @@
     function syncFillInput(fieldName, value, whileTyping) {
         var stored = storedPrintFieldValue(value, fieldName, whileTyping);
         var input = document.querySelector('[data-field-name="' + fieldName + '"]');
+        if (input) input.dataset.fillTouched = '1';
         if (input && document.activeElement !== input) {
             if (window.AlcrosPrintFillDates && AlcrosPrintFillDates.isPrintFillCalendarDateField(fieldName)) {
                 input.value = AlcrosPrintFillDates.certDateToIso(stored) || '';
@@ -228,6 +229,17 @@
             }
             if (value !== '') {
                 payload[key] = value;
+            }
+        });
+        // Fields the staff emptied: send "" so the preview/print blanks them
+        // instead of falling back to the saved record value.
+        document.querySelectorAll('[data-field-name]').forEach(function (input) {
+            var name = input.getAttribute('data-field-name');
+            if (!name || input.dataset.fillTouched !== '1') return;
+            if (Object.prototype.hasOwnProperty.call(fillOverrides, name)) return;
+            var initial = storedPrintFieldValue(initialFillValues[name] || '', name);
+            if (initial !== '') {
+                payload[name] = '';
             }
         });
         if (Object.keys(payload).length === 0) {
@@ -903,9 +915,11 @@
         }
 
         input.addEventListener('input', function () {
+            input.dataset.fillTouched = '1';
             applyFillFieldValue(true);
         });
         input.addEventListener('change', function () {
+            input.dataset.fillTouched = '1';
             applyFillFieldValue(false);
         });
         input.addEventListener('blur', function () {
@@ -923,6 +937,7 @@
             resetBtn.addEventListener('click', function () {
                 fillOverrides = Object.assign({}, initialFillValues);
                 document.querySelectorAll('[data-field-name]').forEach(function (input) {
+                    delete input.dataset.fillTouched;
                     var name = input.getAttribute('data-field-name');
                     var stored = fillOverrides[name] || '';
                     if (!stored) {

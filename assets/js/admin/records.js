@@ -690,7 +690,7 @@
         if (!compact) {
             return '';
         }
-        return compact.split('').join('  ');
+        return compact.split('').join('   ');
     }
 
     function formatEntryPrintFillInput(input) {

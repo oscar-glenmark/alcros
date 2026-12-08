@@ -127,7 +127,7 @@ if ($calibrationPreview) {
 
 $fillOverrides = printDecodeFillOverrides($_GET['fill'] ?? null);
 if ($fillOverrides !== []) {
-    $printData['values'] = printApplyFillOverrides($printData['values'], $fillOverrides);
+    $printData['values'] = printApplyFillOverrides($printData['values'], $fillOverrides, true);
 }
 $printFieldLabels = [];
 foreach ($printData['fields'] ?? [] as $printFieldRow) {
@@ -148,6 +148,11 @@ $paperW = (float) $paperDims['width_mm'];
 $paperH = (float) $paperDims['height_mm'];
 $pageCssSize = printPageCssSize($paperW, $paperH);
 $pageSizeFallback = $isCertificationDoc ? 'A4 portrait' : '8.5in 13in portrait';
+// Certificates print on Legal (8.5 x 14 in) by default so the browser pre-selects it and the page fits one sheet.
+// The display sheet can be slightly taller (scan aspect ~14.13 in); the extra blank strip is trimmed when printing.
+const ALCROS_CERT_PRINT_PAGE_SIZE = '8.5in 14in';
+const ALCROS_CERT_PRINT_PAGE_HEIGHT_MM = 355.6;
+$printSheetHmm = $isCertificationDoc ? $paperH : min($paperH, ALCROS_CERT_PRINT_PAGE_HEIGHT_MM);
 $isPreview = !empty($_GET['preview']);
 $embeddedPreview = $isPreview && !empty($_GET['embedded']);
 $autoPrint = !empty($_GET['autoprint']);
@@ -184,7 +189,7 @@ $overlayHtml = renderPrintOverlayHtml($printData, array_merge($printOptions, [
             size: A4 portrait;
             <?php else: ?>
             size: <?= htmlspecialchars($pageSizeFallback) ?>;
-            size: <?= htmlspecialchars($pageCssSize) ?> portrait;
+            size: <?= ALCROS_CERT_PRINT_PAGE_SIZE ?> portrait;
             <?php endif; ?>
             margin: 0;
         }
@@ -270,8 +275,8 @@ $overlayHtml = renderPrintOverlayHtml($printData, array_merge($printOptions, [
             }
             html.print-render-root .print-sheet {
                 width: <?= $paperW ?>mm !important;
-                height: <?= $paperH ?>mm !important;
-                max-height: <?= $paperH ?>mm !important;
+                height: <?= $printSheetHmm ?>mm !important;
+                max-height: <?= $printSheetHmm ?>mm !important;
                 overflow: hidden !important;
                 margin: 0 !important;
                 page-break-before: avoid !important;

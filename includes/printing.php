@@ -1032,7 +1032,7 @@ function printFormatLcroFooterDisplayText(string $text): string
         return $compact;
     }
 
-    return implode('  ', $chars);
+    return implode('   ', $chars);
 }
 
 function printFormatFieldDisplayText(string $text, ?string $fieldName = null): string
@@ -1754,7 +1754,11 @@ function savePrintFillData(PDO $pdo, array $context, mixed $fillData): void
     }
 }
 
-function printApplyFillOverrides(array $values, array $overrides): array
+/**
+ * @param bool $allowClear When true, an empty override blanks the field (staff deleted it in Edit Fill-in Data).
+ *                         Only the print/preview `fill` URL parameter uses this.
+ */
+function printApplyFillOverrides(array $values, array $overrides, bool $allowClear = false): array
 {
     foreach ($overrides as $key => $value) {
         if (!is_string($key)) {
@@ -1762,6 +1766,9 @@ function printApplyFillOverrides(array $values, array $overrides): array
         }
         $trimmed = trim((string) $value);
         if ($trimmed === '') {
+            if ($allowClear) {
+                $values[$key] = '';
+            }
             continue;
         }
         if (printIsLcroFooterField($key)) {

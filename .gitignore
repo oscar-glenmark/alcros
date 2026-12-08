@@ -10,10 +10,13 @@ config/hosting.local.php
 # Runtime / secrets (generated on server)
 storage/*
 !storage/.htaccess
+!storage/web.config
 uploads/ids/*
 !uploads/ids/.htaccess
+!uploads/ids/web.config
 uploads/staff/*
 !uploads/staff/.htaccess
+!uploads/staff/web.config
 
 # Logs & temp
 *.log

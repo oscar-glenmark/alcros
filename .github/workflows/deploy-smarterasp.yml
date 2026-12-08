@@ -79,9 +79,12 @@ jobs:
             -x ^\\.vscode/ \
             -x database\\.local\\.php \
             -x hosting\\.local\\.php \
-            -x ^storage/ \
-            -x ^uploads/ids/ \
-            -x ^uploads/staff/ \
+            -x ^storage/.+ \
+            -x ^uploads/ids/.+ \
+            -x ^uploads/staff/.+ \
+            -i ^storage/web\\.config$ \
+            -i ^uploads/ids/web\\.config$ \
+            -i ^uploads/staff/web\\.config$ \
             -x \\.env \
             -x \\.log$ \
             -x Thumbs\\.db \

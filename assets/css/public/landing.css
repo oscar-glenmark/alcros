@@ -1,0 +1,376 @@
+@import url('../../vendor/inter/inter.css');
+
+html { scroll-behavior: smooth; }
+body { font-family: 'Inter', sans-serif; color: #1e293b; }
+
+:root {
+    --alcros-navy: #071428;
+    --alcros-navy-mid: #0c2247;
+    --alcros-gold: #f4b400;
+    --alcros-gold-hover: #e5a800;
+}
+
+.site-header {
+    background: var(--alcros-navy);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+.brand-logo {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 9999px;
+    object-fit: cover;
+    background: #fff;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.15);
+}
+
+.site-brand-text {
+    min-width: 0;
+    line-height: 1.15;
+}
+
+.site-brand-title {
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.875rem;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+
+.site-brand-subtitle {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.5625rem;
+    font-style: italic;
+    line-height: 1.3;
+    margin-top: 0.125rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+@media (min-width: 640px) {
+    .site-brand-title {
+        font-size: 1.125rem;
+    }
+
+    .site-brand-subtitle {
+        font-size: 0.6875rem;
+    }
+}
+
+.nav-link {
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.35rem 0.65rem;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+}
+.nav-link:hover { color: var(--alcros-gold); }
+.nav-link.is-active { color: #fff; border-bottom-color: var(--alcros-gold); }
+
+.btn-login {
+    border: 1.5px solid rgba(255,255,255,0.85);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.45rem 1.1rem;
+    transition: background 0.2s, color 0.2s;
+}
+.btn-login:hover { background: #fff; color: var(--alcros-navy); }
+
+.hero-section {
+    position: relative;
+    min-height: 520px;
+    background-image:
+        linear-gradient(105deg, rgba(7, 20, 40, 0.94) 0%, rgba(7, 20, 40, 0.82) 42%, rgba(7, 20, 40, 0.45) 68%, rgba(7, 20, 40, 0.25) 100%),
+        url('../../../images/municipal-hall.jpg');
+    background-size: cover;
+    background-position: center;
+}
+
+.hero-seal {
+    width: min(320px, 42vw);
+    height: min(320px, 42vw);
+    opacity: 0.18;
+    filter: drop-shadow(0 0 40px rgba(244, 180, 0, 0.15));
+}
+
+.text-gold { color: var(--alcros-gold); }
+
+.btn-gold {
+    background: var(--alcros-gold);
+    color: #071428;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-size: 0.78rem;
+    transition: background 0.2s, transform 0.15s;
+}
+.btn-gold:hover { background: var(--alcros-gold-hover); }
+
+.btn-outline-light {
+    border: 1.5px solid rgba(255,255,255,0.75);
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-size: 0.78rem;
+    transition: background 0.2s, border-color 0.2s;
+}
+.btn-outline-light:hover { background: rgba(255,255,255,0.1); border-color: #fff; }
+
+.service-card {
+    border: 1px solid #e2e8f0;
+    cursor: pointer;
+    text-decoration: none;
+    transition:
+        box-shadow 0.25s ease,
+        transform 0.25s ease,
+        border-color 0.25s ease,
+        background-color 0.25s ease;
+}
+
+.service-card:hover {
+    background: #fff;
+    border-color: var(--alcros-gold);
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.12);
+    transform: translateY(-4px);
+}
+
+.service-card > div:first-child {
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.service-card:hover > div:first-child {
+    transform: scale(1.08);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+}
+
+.service-card:hover span.inline-flex i,
+.service-card:hover span.inline-flex svg {
+    transform: translateX(3px);
+}
+
+.service-card span.inline-flex i,
+.service-card span.inline-flex svg {
+    transition: transform 0.25s ease;
+}
+
+.service-card--highlight {
+    position: relative;
+    border: 1px solid rgba(249, 115, 22, 0.45);
+    background: linear-gradient(165deg, #fff7ed 0%, #ffffff 50%, #fffbeb 100%);
+    box-shadow: 0 10px 28px rgba(234, 88, 12, 0.1);
+    transform: none;
+}
+
+.service-card--highlight:hover {
+    border-color: #f97316;
+    background: linear-gradient(165deg, #ffedd5 0%, #ffffff 55%, #fffbeb 100%);
+    box-shadow: 0 20px 44px rgba(234, 88, 12, 0.16);
+    transform: translateY(-4px);
+}
+
+.service-card__badge {
+    display: inline-block;
+    align-self: center;
+    margin-bottom: 0.65rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #ea580c 0%, #f59e0b 100%);
+    color: #fff;
+    font-size: 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    box-shadow: 0 2px 8px rgba(234, 88, 12, 0.22);
+    opacity: 0.95;
+}
+
+.service-card__icon--highlight {
+    box-shadow: 0 4px 16px rgba(234, 88, 12, 0.28);
+}
+
+.service-card__cta--highlight {
+    color: #c2410c;
+    padding: 0.25rem 0.5rem;
+    border-radius: 9999px;
+    background: transparent;
+    border: 1px solid rgba(251, 146, 60, 0.45);
+}
+
+.service-card--highlight:hover .service-card__cta--highlight {
+    background: rgba(255, 237, 213, 0.75);
+    border-color: rgba(249, 115, 22, 0.55);
+    color: #9a3412;
+}
+
+.steps-line {
+    top: 2rem;
+    left: 10%;
+    right: 10%;
+    height: 0;
+    border-top: 2px dotted #cbd5e1;
+}
+
+.track-banner {
+    background: linear-gradient(90deg, #071428 0%, #0c2247 100%);
+    border-radius: 0.25rem;
+}
+
+.track-banner-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: stretch;
+}
+@media (min-width: 1024px) {
+    .track-banner-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 1rem;
+    }
+}
+
+.faq-item[open] summary .faq-chevron { transform: rotate(180deg); }
+.faq-item summary { list-style: none; }
+.faq-item summary::-webkit-details-marker { display: none; }
+
+.footer-dark {
+    background: var(--alcros-navy);
+    color: rgba(255,255,255,0.75);
+}
+
+.footer-social-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9999px;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.footer-social-link:hover {
+    opacity: 0.92;
+}
+
+.footer-social-link:active {
+    transform: scale(0.96);
+}
+
+.footer-social-link__icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    display: block;
+}
+
+.footer-facebook-link__bg {
+    fill: #1877f2;
+}
+
+.footer-facebook-link__f {
+    fill: #fff;
+}
+
+.footer-facebook-link:hover .footer-facebook-link__bg {
+    fill: #166fe5;
+}
+
+.footer-instagram-link__bg {
+    fill: url(#footerInstagramGradient);
+}
+
+.footer-instagram-link__frame,
+.footer-instagram-link__lens {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.65;
+}
+
+.footer-instagram-link__flash {
+    fill: #fff;
+    stroke: none;
+}
+
+#mobileNav.is-open { display: block; }
+
+/* ── Mobile responsiveness ── */
+@media (max-width: 639px) {
+    .site-header {
+        padding-top: var(--alcros-safe-top);
+    }
+
+    .site-header .max-w-7xl {
+        padding-left: max(1rem, var(--alcros-safe-left));
+        padding-right: max(1rem, var(--alcros-safe-right));
+    }
+
+    #mobileNavToggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--alcros-touch-min);
+        min-height: var(--alcros-touch-min);
+        border-radius: 0.75rem;
+    }
+
+    .brand-logo {
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+
+    .site-header .flex.items-center.gap-3 {
+        gap: 0.625rem;
+    }
+
+    #mobileNav .nav-link {
+        display: flex;
+        align-items: center;
+        min-height: var(--alcros-touch-min);
+        padding: 0.65rem 0.5rem;
+        font-size: 0.75rem;
+    }
+
+    .hero-section {
+        min-height: auto;
+    }
+
+    .hero-section .py-16 {
+        padding-top: 2.5rem;
+        padding-bottom: 2.5rem;
+    }
+
+    .hero-seal {
+        width: min(200px, 55vw);
+        height: min(200px, 55vw);
+    }
+
+    .track-banner-section {
+        padding-left: max(1rem, env(safe-area-inset-left));
+        padding-right: max(1rem, env(safe-area-inset-right));
+    }
+
+    .track-banner-inner h2 {
+        white-space: normal;
+        font-size: 0.8125rem;
+        line-height: 1.3;
+    }
+
+    .steps-line {
+        display: none;
+    }
+
+    .footer-dark {
+        padding-left: max(1rem, env(safe-area-inset-left));
+        padding-right: max(1rem, env(safe-area-inset-right));
+    }
+}

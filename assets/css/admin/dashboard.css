@@ -1,0 +1,793 @@
+@import url('analytics.css');
+
+.dash-brand-logo {
+    width: 4rem;
+    height: 4rem;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.dash-welcome--admin .dash-brand-logo {
+    width: 4.5rem;
+    height: 4.5rem;
+    font-size: 1.25rem;
+}
+
+.dash-card {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+.dash-card:hover {
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.dash-stat-card {
+    display: block;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    border: 1px solid transparent;
+    text-decoration: none;
+    color: inherit;
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.dash-stat-card:hover {
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    transform: translateY(-1px);
+}
+
+.dash-stat-card__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.875rem;
+}
+
+.dash-stat-card__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.dash-stat-card__label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.dash-stat-card__value {
+    font-size: 2rem;
+    line-height: 1;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+}
+
+.dash-stat-card__trend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.75rem;
+    font-size: 0.6875rem;
+    line-height: 1.2;
+}
+
+.dash-stat-card__trend-value {
+    font-weight: 700;
+}
+
+.dash-stat-card__trend-note {
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.dash-stat-card--blue {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+.dash-stat-card--blue .dash-stat-card__label { color: #1e40af; }
+.dash-stat-card--blue .dash-stat-card__icon { background: #dbeafe; color: #2563eb; }
+.dash-stat-card--blue .dash-stat-card__trend-value--up { color: #059669; }
+.dash-stat-card--blue .dash-stat-card__trend-value--down { color: #dc2626; }
+
+.dash-stat-card--emerald {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+
+.dash-stat-card--emerald .dash-stat-card__label { color: #047857; }
+.dash-stat-card--emerald .dash-stat-card__icon { background: #d1fae5; color: #059669; }
+.dash-stat-card--emerald .dash-stat-card__trend-value--up { color: #059669; }
+.dash-stat-card--emerald .dash-stat-card__trend-value--down { color: #dc2626; }
+
+.dash-stat-card--amber {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.dash-stat-card--amber .dash-stat-card__label { color: #b45309; }
+.dash-stat-card--amber .dash-stat-card__icon { background: #fef3c7; color: #d97706; }
+.dash-stat-card--amber .dash-stat-card__trend-value--up { color: #d97706; }
+.dash-stat-card--amber .dash-stat-card__trend-value--down { color: #dc2626; }
+
+.dash-stat-card--violet {
+    background: #f5f3ff;
+    border-color: #ddd6fe;
+}
+
+.dash-stat-card--violet .dash-stat-card__label { color: #6d28d9; }
+.dash-stat-card--violet .dash-stat-card__icon { background: #ede9fe; color: #7c3aed; }
+.dash-stat-card--violet .dash-stat-card__trend-value--up { color: #7c3aed; }
+.dash-stat-card--violet .dash-stat-card__trend-value--down { color: #dc2626; }
+
+/* Staff dashboard pairs: 40% · 60% (xl grid-cols-10) */
+@media (min-width: 1280px) {
+    .dash-panel-pair {
+        min-height: 20rem;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .dash-panel-pair #recent-requests-list,
+    .dash-panel-pair #recent-appointments-list,
+    .dash-panel-pair #incoming-appts-list,
+    .dash-panel-pair #today-appts-list,
+    .dash-panel-pair #activity-feed-list {
+        flex: 1 1 auto;
+        max-height: none;
+        overflow-y: auto;
+    }
+
+    .dash-staff-recents-row .dash-panel-pair {
+        min-height: 22rem;
+    }
+}
+
+.dash-schedule-calendar {
+    user-select: none;
+}
+
+.dash-cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.65rem;
+}
+
+.dash-cal-month {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.dash-cal-nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #64748b;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.dash-cal-nav:hover {
+    border-color: #93c5fd;
+    color: #2563eb;
+    background: #f8fafc;
+}
+
+.dash-cal-weekdays,
+.dash-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+}
+
+.dash-cal-weekdays {
+    margin-bottom: 0.35rem;
+}
+
+.dash-cal-weekdays span {
+    text-align: center;
+    font-size: 0.5625rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+.dash-cal-cell--blank {
+    min-height: 2rem;
+}
+
+.dash-cal-day {
+    position: relative;
+    min-height: 2rem;
+    border: 1px solid transparent;
+    border-radius: 0.55rem;
+    background: transparent;
+    color: #334155;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.dash-cal-day:hover {
+    background: #f1f5f9;
+}
+
+.dash-cal-day.is-today {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.dash-cal-day.is-selected {
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #fff;
+}
+
+.dash-cal-day.is-selected.is-today {
+    border-color: #1d4ed8;
+    background: #1d4ed8;
+}
+
+.dash-cal-day.has-appointments .dash-cal-dot {
+    display: block;
+}
+
+.dash-cal-dot {
+    display: none;
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 9999px;
+}
+
+.dash-cal-dot--awaiting {
+    background: #f59e0b;
+}
+
+.dash-cal-dot--confirmed {
+    background: #7c3aed;
+}
+
+.dash-cal-dot--completed {
+    background: #10b981;
+}
+
+.dash-cal-day.is-selected .dash-cal-dot--awaiting,
+.dash-cal-day.is-selected .dash-cal-dot--confirmed,
+.dash-cal-day.is-selected .dash-cal-dot--completed {
+    background: #fff;
+}
+
+.dash-cal-day-num {
+    line-height: 1;
+}
+
+.dash-schedule-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 0.15s ease;
+}
+
+.dash-schedule-row:hover {
+    background-color: #f8fafc;
+}
+
+.dash-schedule-row:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: -2px;
+    background-color: #eff6ff;
+}
+
+/* Welcome */
+.dash-welcome {
+    background: #fff;
+    border: 1px solid #f1f5f9;
+    border-radius: 1rem;
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.dash-welcome--admin {
+    padding: 1.5rem 1.75rem;
+}
+
+.dash-welcome__brand {
+    display: flex;
+    align-items: center;
+    gap: 1.125rem;
+}
+
+.dash-welcome__role {
+    margin: 0 0 0.25rem;
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #2563eb;
+}
+
+.dash-welcome__greeting {
+    margin: 0;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    font-weight: 900;
+    color: #0f172a;
+}
+
+.dash-welcome__meta {
+    margin: 0.375rem 0 0;
+    font-size: 0.8125rem;
+    color: #64748b;
+}
+
+.dash-admin-quick-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.dash-admin-quick {
+    gap: 1rem;
+}
+
+.dash-admin-quick__card {
+    min-height: 5.75rem;
+    padding: 1.25rem 1.375rem;
+    gap: 0.875rem;
+}
+
+.dash-admin-quick__card .dash-admin-quick__icon {
+    padding: 0.625rem;
+}
+
+.dash-admin-quick__card .dash-admin-quick__icon svg,
+.dash-admin-quick__card .dash-admin-quick__icon i {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.dash-admin-quick__card .dash-admin-quick__title {
+    font-size: 0.9375rem;
+}
+
+.dash-admin-quick__card .dash-admin-quick__desc {
+    font-size: 0.6875rem;
+    margin-top: 0.25rem;
+}
+
+/* Administrator analytics */
+.dash-admin-analytics {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.dash-admin-analytics__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.dash-admin-analytics__kicker {
+    margin: 0;
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+.dash-admin-analytics__title {
+    margin: 0.125rem 0 0;
+    font-size: 1.125rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.dash-admin-analytics__reports-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #2563eb;
+    text-decoration: none;
+}
+
+.dash-admin-analytics__reports-link:hover {
+    color: #1d4ed8;
+}
+
+.dash-admin-attention {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 0.75rem;
+}
+
+.dash-admin-attention__label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #92400e;
+    margin-right: 0.25rem;
+}
+
+.dash-admin-attention__pill {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    padding: 0.35rem 0.65rem;
+    border-radius: 0.5rem;
+    background: #fff;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+    text-decoration: none;
+}
+
+.dash-admin-attention__pill:hover {
+    background: #fef3c7;
+}
+
+.dash-admin-attention__pill--static {
+    cursor: default;
+    pointer-events: none;
+}
+
+.dash-admin-attention__pill--static:hover {
+    background: #fff;
+}
+
+.dash-admin-attention__hint {
+    flex-basis: 100%;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #b45309;
+    line-height: 1.35;
+    margin: 0.15rem 0 0.25rem;
+}
+
+.dash-admin-featured {
+    padding: 1.25rem 1.25rem 1rem;
+}
+
+.dash-admin-featured__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.dash-admin-featured__metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
+    align-items: flex-start;
+}
+
+.dash-admin-featured__stat {
+    text-decoration: none;
+    color: inherit;
+}
+
+.dash-admin-featured__stat-label {
+    margin: 0;
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+.dash-admin-featured__stat-row {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-top: 0.25rem;
+}
+
+.dash-admin-featured__stat-value {
+    font-size: 2rem;
+    font-weight: 900;
+    line-height: 1;
+    color: #0f172a;
+}
+
+.dash-admin-featured__badge {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    padding: 0.2rem 0.45rem;
+    border-radius: 9999px;
+}
+
+.dash-admin-featured__badge--up {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.dash-admin-featured__badge--down {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.dash-admin-featured__stat-hint {
+    margin: 0.35rem 0 0;
+    font-size: 0.6875rem;
+    color: #64748b;
+}
+
+.dash-admin-featured__details {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #2563eb;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.dash-admin-chart-head--split {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+}
+
+.dash-admin-micro-trend__label {
+    margin: 0;
+    font-size: 0.5625rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+.dash-admin-micro-trend__list {
+    list-style: none;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #334155;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.dash-admin-micro-trend__list li {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.dash-admin-micro-trend__dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.dash-admin-micro-trend__dot--birth { background: #2563eb; }
+.dash-admin-micro-trend__dot--death { background: #f97316; }
+.dash-admin-micro-trend__dot--marriage { background: #14b8a6; }
+
+.dash-admin-micro-trend__note {
+    margin: 0.35rem 0 0;
+    font-size: 0.625rem;
+    color: #94a3b8;
+}
+
+.chart-box--featured {
+    height: 280px;
+}
+
+.chart-box--donut {
+    height: 220px;
+}
+
+.dash-admin-queue-wait__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.dash-admin-queue-wait__title {
+    margin: 0.15rem 0 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.dash-admin-queue-wait__sub {
+    margin: 0.35rem 0 0;
+    font-size: 0.6875rem;
+    color: #94a3b8;
+    max-width: 36rem;
+    line-height: 1.45;
+}
+
+.dash-admin-split {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+    .dash-admin-split {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.dash-admin-split__panel .analytics-chart-head h3 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.dash-admin-bottom {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+    .dash-admin-bottom {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+    }
+}
+
+.dash-admin-bottom__panel {
+    min-width: 0;
+}
+
+.dash-admin-calendar .dash-schedule-calendar {
+    margin-top: 0.25rem;
+}
+
+.dash-admin-bottom__charts {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+@media (min-width: 768px) {
+    .dash-admin-bottom__charts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.dash-admin-bottom__charts .analytics-chart-head h3 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.dash-admin-activity {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.dash-admin-activity__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.dash-admin-activity__title {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.dash-admin-activity__sub {
+    margin: 0.125rem 0 0;
+    font-size: 0.6875rem;
+    color: #94a3b8;
+}
+
+.dash-admin-activity__link {
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #2563eb;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.dash-admin-activity__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    max-height: 320px;
+}
+
+.dash-admin-activity__item {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.dash-admin-activity__item:last-child {
+    border-bottom: 0;
+}
+
+.dash-admin-activity__avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.dash-admin-activity__avatar .staff-avatar-shell {
+    border-radius: 9999px;
+}
+
+.dash-admin-activity__action {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.dash-admin-activity__details {
+    margin: 0.2rem 0 0;
+    font-size: 0.6875rem;
+    color: #64748b;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.dash-admin-activity__meta {
+    margin: 0.25rem 0 0;
+    font-size: 0.625rem;
+    color: #94a3b8;
+}

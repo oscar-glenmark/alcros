@@ -1,0 +1,31 @@
+#alcros-maintenance-overlay {
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+}
+
+#alcros-maintenance-overlay.is-open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+#alcros-maintenance-panel {
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+
+#alcros-maintenance-overlay.is-open #alcros-maintenance-panel {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+}
+
+@media (max-width: 639px) {
+    #alcros-maintenance-overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    #alcros-maintenance-panel {
+        max-height: 92dvh;
+        border-radius: 1.25rem 1.25rem 0 0;
+        margin-bottom: env(safe-area-inset-bottom);
+    }
+}

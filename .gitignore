@@ -1,0 +1,39 @@
+# IDE
+.vscode/
+
+# Environment
+.env
+.env.*
+config/database.local.php
+config/hosting.local.php
+
+# Runtime / secrets (generated on server)
+storage/*
+!storage/.htaccess
+uploads/ids/*
+!uploads/ids/.htaccess
+uploads/staff/*
+!uploads/staff/.htaccess
+
+# Logs & temp
+*.log
+*.tmp
+*.temp
+
+# Composer (optional local tooling)
+composer.phar
+composer-run.phar
+composer-setup.php
+/vendor/
+
+# Runtime rate-limit cache
+storage/rate_limits/*.json
+!storage/rate_limits/.gitkeep
+
+# OS
+.DS_Store
+Thumbs.db
+
+# FTP-Deploy-Action state (local runs only; safe on CI)
+.ftp-deploy-sync-state.json
+

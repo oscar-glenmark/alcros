@@ -58,7 +58,7 @@ $faqs = [
     <meta charset="UTF-8">
     <?= faviconLinkTag() ?>
     <?= alcrosCitizenHeadMeta() ?>
-    <title>ALCROS</title>
+    <title>ALCROS -</title>
     <?= vendorScriptTag('tailwindcss.js') ?>
     <?= interFontTags() ?>
     <?= vendorScriptTag('lucide.min.js') ?>

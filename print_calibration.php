@@ -547,7 +547,7 @@ if (!$formDefaults && !empty($fields[0])) {
                      data-paper-w="<?= $canvasW ?>"
                      data-paper-h="<?= $canvasH ?>"
                      data-sheet-w="<?= $paperW ?>"
-                     data-sheet-h="<?= $paperH ?>">
+                     data-sheet-h="<?= $isCertification ? $paperH : min(max($paperH, $canvasH), 355.6) ?>">
                     <?php if ($displayPng): ?>
                     <img src="<?= htmlspecialchars($displayPngSrc) ?>" alt="" class="print-cal-bg">
                     <?php elseif ($isCertification && !empty($template['reference_image'])): ?>

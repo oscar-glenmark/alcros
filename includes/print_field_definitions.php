@@ -462,44 +462,6 @@ function printPaperCssSizeFromMm(float $widthMm, float $heightMm): string
     return $widthIn . 'in ' . $heightIn . 'in';
 }
 
-/** Closest preset key for the given dimensions (within 0.5 mm). */
-function printPaperPresetKeyForSize(float $widthMm, float $heightMm): string
-{
-    foreach (printPaperPresets() as $key => $preset) {
-        if (abs($widthMm - (float) $preset['width_mm']) < 0.5
-            && abs($heightMm - (float) $preset['height_mm']) < 0.5) {
-            return $key;
-        }
-    }
-
-    return 'folio';
-}
-
-function printPaperSizeLabel(?float $widthMm = null, ?float $heightMm = null, bool $compact = false): string
-{
-    $widthMm = round($widthMm ?? printOfficialPaperWidthMm(), 2);
-    $heightMm = round($heightMm ?? printOfficialPaperHeightMm(), 2);
-    $builtIn = printBuiltInPaperSpec();
-    $mmLabel = number_format($widthMm, 1, '.', '') . ' × ' . number_format($heightMm, 1, '.', '') . ' mm';
-
-    if (abs($widthMm - (float) $builtIn['width_mm']) < 0.5
-        && abs($heightMm - (float) $builtIn['height_mm']) < 0.5) {
-        return $compact
-            ? $builtIn['label_short']
-            : $builtIn['label'] . ' - Municipal Forms 102 / 97 / 103';
-    }
-
-    $presetKey = printPaperPresetKeyForSize($widthMm, $heightMm);
-    $preset = printPaperPresets()[$presetKey] ?? null;
-    if ($preset !== null) {
-        $presetLabel = (string) ($preset['label'] ?? $presetKey);
-
-        return $compact ? ($presetLabel . ' · ' . $mmLabel) : ($presetLabel . ' · ' . $mmLabel);
-    }
-
-    return $compact ? $mmLabel : ('Long bond · ' . $mmLabel);
-}
-
 /** CSS @page size - inches so browsers map to Legal / long bond instead of ignoring custom mm. */
 function printPageCssSize(?float $widthMm = null, ?float $heightMm = null): string
 {

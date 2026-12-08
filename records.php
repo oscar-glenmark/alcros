@@ -135,43 +135,6 @@ function exportCivilRecordsTypeCounts(PDO $pdo, string $where, array $params, ar
     return $counts;
 }
 
-function civilRecordSearchBlob(array $r): string
-{
-    $parts = [
-        civilRecordDisplayName($r),
-        $r['first_name'] ?? '',
-        $r['middle_name'] ?? '',
-        $r['last_name'] ?? '',
-        civilRecordRegistryNumber($r) ?? '',
-        $r['book_number'] ?? '',
-        $r['page_number'] ?? '',
-        $r['code_number'] ?? '',
-        $r['father_name'] ?? '',
-        $r['mother_name'] ?? '',
-        $r['husband_name'] ?? '',
-        $r['wife_name'] ?? '',
-        $r['husband_father_name'] ?? '',
-        $r['husband_mother_maiden_name'] ?? '',
-        $r['wife_father_name'] ?? '',
-        $r['wife_mother_maiden_name'] ?? '',
-        $r['place'] ?? '',
-        $r['marriage_place'] ?? '',
-        $r['notes'] ?? '',
-        (string) ($r['id'] ?? ''),
-    ];
-
-    foreach ([
-        'birth_date', 'event_date', 'registration_date', 'parents_marriage_date',
-        'death_date', 'marriage_date', 'husband_birth_date', 'wife_birth_date',
-    ] as $dateCol) {
-        if (!empty($r[$dateCol])) {
-            $parts = array_merge($parts, adminSearchDateBlobVariants((string) $r[$dateCol]));
-        }
-    }
-
-    return implode(' ', array_filter(array_map(static fn ($v) => trim((string) $v), $parts), static fn ($v) => $v !== ''));
-}
-
 function civilRecordExportRowValues(array $row, string $type): array
 {
     $values = printBuildFieldValues($row, $type, ['keep_empty' => true]);
@@ -490,7 +453,7 @@ $pageSubtitle = 'Manage birth, death, and marriage registry entries with search,
 
     <?php require __DIR__ . '/includes/admin_sidebar.php'; ?>
     <?php if (isset($_GET['edit'])): ?>
-    <script>
+    <script<?= alcrosCspNonceAttr() ?>>
     (function () {
         if (window.AlcrosLoading && typeof window.AlcrosLoading.page === 'function') {
             window.AlcrosLoading.page(true, 'Opening editor…');

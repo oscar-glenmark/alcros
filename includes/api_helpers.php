@@ -406,13 +406,6 @@ function scheduleVisitLinkParams(array $row, string $scheduleDate): array
     return ['appointment.php', $query];
 }
 
-function scheduleVisitHref(array $row, string $scheduleDate): string
-{
-    [$path, $query] = scheduleVisitLinkParams($row, $scheduleDate);
-
-    return $path . '?' . http_build_query($query);
-}
-
 function attachScheduleVisitMeta(array $row, string $scheduleDate): array
 {
     [$path, $query] = scheduleVisitLinkParams($row, $scheduleDate);
@@ -666,22 +659,6 @@ function fetchDashboardSchedule(PDO $pdo, string $scheduleDate, string $calendar
         'schedule_date' => $scheduleDate,
         'appointments'  => fetchScheduleVisits($pdo, $scheduleDate, 8),
     ];
-}
-
-function fetchAppointments(PDO $pdo, string $date): array
-{
-    $stmt = $pdo->prepare(
-        "SELECT a.id, a.appointment_code, a.first_name, a.middle_name, a.last_name, a.service_type,
-                a.appointment_time, a.status
-         FROM appointments a
-         WHERE a.appointment_date = ?
-           AND a.status NOT IN ('cancelled', 'no_show')
-           AND " . appointmentStandaloneSql('a') . "
-           AND " . appointmentActiveSql('a') . "
-         ORDER BY a.appointment_time ASC"
-    );
-    $stmt->execute([$date]);
-    return enrichCitizenNameRows($stmt->fetchAll());
 }
 
 function fetchIncomingAppointments(PDO $pdo, int $limit = 8): array

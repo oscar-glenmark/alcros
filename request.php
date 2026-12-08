@@ -329,8 +329,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
     }
 
     if ($step === $appointmentStep) {
-        $appointmentDate = $_POST['appointment_date'] ?? '';
-        $appointmentTime = $_POST['appointment_time'] ?? '';
+        $appointmentDate = is_string($_POST['appointment_date'] ?? null) ? $_POST['appointment_date'] : '';
+        $appointmentTime = is_string($_POST['appointment_time'] ?? null) ? $_POST['appointment_time'] : '';
 
         if ($appointmentDate === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $appointmentDate)) {
             $error = 'Please select a preferred appointment date.';

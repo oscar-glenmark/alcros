@@ -2315,18 +2315,6 @@ function getBookedVisitTimesForCalendar(PDO $pdo, string $date, string $bookingT
     return normalizeVisitSlotTimeList(array_column($stmt->fetchAll(), 'slot_time'));
 }
 
-function countActiveAppointmentsOnDate(PDO $pdo, string $date): int
-{
-    $statuses = activeAppointmentSlotStatuses();
-    $placeholders = implode(',', array_fill(0, count($statuses), '?'));
-    $stmt = $pdo->prepare(
-        "SELECT COUNT(*) FROM appointments WHERE appointment_date = ? AND status IN ($placeholders) AND deleted_at IS NULL"
-    );
-    $stmt->execute(array_merge([$date], $statuses));
-
-    return (int) $stmt->fetchColumn();
-}
-
 /** Distinct visit times occupied on a date for one public booking calendar. */
 function countOccupiedVisitSlotsOnDate(PDO $pdo, string $date, string $bookingType = 'standalone'): int
 {
@@ -3123,6 +3111,21 @@ function validatePersonNameParts(array $parts): ?string
         return 'First and last name are required. Middle name is optional.';
     }
 
+    // Server-side guard (browser checks can be bypassed): length fits the VARCHAR(80) columns and
+    // no characters that never appear in real names (blocks pasted code such as <script>).
+    foreach (['first_name', 'middle_name', 'last_name'] as $key) {
+        $value = (string) ($parts[$key] ?? '');
+        if ($value === '') {
+            continue;
+        }
+        if (mb_strlen($value) > 80) {
+            return 'Each name part must be 80 characters or fewer.';
+        }
+        if (preg_match('/[<>{}\[\]\\\\\/;=`"|]|[\x00-\x1F\x7F]/u', $value)) {
+            return 'Names can only contain letters, spaces, periods, commas, apostrophes, and hyphens.';
+        }
+    }
+
     return null;
 }
 
@@ -3332,22 +3335,6 @@ function parsePersonNameToParts(string $full): array
         'middle_name' => implode(' ', array_slice($parts, 1, -1)),
         'last_name'   => $parts[count($parts) - 1],
     ];
-}
-
-function normalizePersonNameParts(?string $first, ?string $middle, ?string $last): string
-{
-    return normalizePersonName(formatPersonName($first, $middle, $last));
-}
-
-function citizenNameFromPost(array $post): string
-{
-    if (trim((string) ($post['citizen_name'] ?? '')) !== '') {
-        return trim((string) $post['citizen_name']);
-    }
-
-    $parts = personNamePartsFromInput($post);
-
-    return formatPersonName($parts['first_name'], $parts['middle_name'], $parts['last_name']);
 }
 
 function ensurePersonNamePartColumns(PDO $pdo): void
@@ -5301,30 +5288,6 @@ function ensureAdminSearchIndexes(PDO $pdo): void
             }
         }
     }
-}
-
-/** @return list<string> */
-function adminSearchDateBlobVariants(?string $date): array
-{
-    if ($date === null || trim($date) === '') {
-        return [];
-    }
-
-    $date = trim($date);
-    $variants = [$date];
-    $ts = strtotime($date);
-    if ($ts) {
-        $variants[] = date('Y-m-d', $ts);
-        $variants[] = date('m/d/Y', $ts);
-        $variants[] = date('n/j/Y', $ts);
-        $variants[] = formatRecordDate($date);
-        $variants[] = formatDateDisplay($date);
-    }
-
-    return array_values(array_unique(array_filter(
-        $variants,
-        static fn ($value) => trim((string) $value) !== '' && $value !== '-'
-    )));
 }
 
 function documentRequestSearchClause(string $search): array
@@ -7716,7 +7679,7 @@ function renderManageVisitLateNoShowCell(
         $entityId = (int) ($row['id'] ?? 0);
     }
 
-    $html = '<div class="manage-visit-late-cell" onclick="event.stopPropagation()">';
+    $html = '<div class="manage-visit-late-cell" data-stop-propagation>';
 
     if ($isNoShow) {
         $html .= '<span class="manage-visit-late manage-visit-late--noshow">No-show</span>';

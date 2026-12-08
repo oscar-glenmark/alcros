@@ -17,13 +17,6 @@ function appointmentAllowsCitizenCancel(array $row): bool
     return (string) ($row['status'] ?? '') === 'scheduled';
 }
 
-function publicCancelledRequestStatusLabel(?string $rejectionReason): string
-{
-    return isCitizenCancellationReason($rejectionReason)
-        ? citizenCancelledStatusLabel()
-        : publicRequestStatusLabel('rejected');
-}
-
 function publicCancelledRequestStatusMessage(?string $rejectionReason): string
 {
     if (isCitizenCancellationReason($rejectionReason)) {

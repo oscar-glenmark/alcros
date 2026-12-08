@@ -344,7 +344,7 @@ $overlayHtml = renderPrintOverlayHtml($printData, array_merge($printOptions, [
         <?= $overlayHtml ?>
     </div>
     <?php if ($autoPrint): ?>
-    <script>
+    <script<?= alcrosCspNonceAttr() ?>>
         (function () {
             function startPrint() {
                 if (window.AlcrosPrintFitText) {
@@ -365,7 +365,7 @@ $overlayHtml = renderPrintOverlayHtml($printData, array_merge($printOptions, [
     <?php if ($autoPrint): ?>
     <?php require_once __DIR__ . '/includes/scripts.php'; ?>
     <?= scriptTag('admin/print-fit-text.js') ?>
-    <script>
+    <script<?= alcrosCspNonceAttr() ?>>
         window.addEventListener('load', function () {
             if (window.AlcrosPrintFitText) {
                 AlcrosPrintFitText.fitAll(document);

@@ -1545,7 +1545,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                         <input type="hidden" name="active_tab" value="admin-tools">
                                         <input type="hidden" name="admin_sub" value="backup">
                                     </form>
-                                    <form method="POST" id="registryBackupTokenForm" class="hidden" onsubmit="return confirm('Regenerate the backup URL token? Update your schedule task with the new URL.');">
+                                    <form method="POST" id="registryBackupTokenForm" class="hidden" data-confirm="Regenerate the backup URL token? Update your schedule task with the new URL.">
                                         <?= authFormField() ?>
                                         <input type="hidden" name="settings_action" value="regenerate_registry_backup_token">
                                         <input type="hidden" name="active_tab" value="admin-tools">

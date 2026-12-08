@@ -151,12 +151,6 @@ final class AlcrosXlsxSheet
         }
     }
 
-    /** Freeze every row above $row. */
-    public function freezeAbove(int $row): void
-    {
-        $this->freezeRow = max(1, $row);
-    }
-
     public function setAutoFilter(int $firstCol, int $firstRow, int $lastCol, int $lastRow): void
     {
         $this->autoFilter = AlcrosXlsxWorkbook::columnLetter($firstCol) . $firstRow

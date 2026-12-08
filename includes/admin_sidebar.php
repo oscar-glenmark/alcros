@@ -114,7 +114,7 @@ $mobilePrimaryPages = isAdmin()
 $mobileMoreActive = !in_array($activePage, $mobilePrimaryPages, true);
 
 ?>
-<script>(function(){try{document.body.classList.add('admin-portal');if(sessionStorage.getItem('admin_sidebar_minimized')==='1'){document.body.classList.add('admin-sidebar-minimized');}}catch(e){}})();</script>
+<script<?= alcrosCspNonceAttr() ?>>(function(){try{document.body.classList.add('admin-portal');if(sessionStorage.getItem('admin_sidebar_minimized')==='1'){document.body.classList.add('admin-sidebar-minimized');}}catch(e){}})();</script>
 <aside class="admin-sidebar" aria-label="Admin navigation">
     <div class="admin-sidebar-brand p-4 sm:p-5 flex items-start justify-between gap-3">
         <a href="<?= htmlspecialchars(buildAuthUrl('dashboard.php')) ?>" data-sidebar-tip="Dashboard" class="flex items-center gap-3 min-w-0 flex-1 transition hover:opacity-90">

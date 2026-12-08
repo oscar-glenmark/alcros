@@ -304,25 +304,6 @@
         return els.disabled ? null : els;
     }
 
-    function entryFieldIsEmpty(el) {
-        if (!el) return true;
-        var val = el.value;
-        if (val === null || val === undefined) return true;
-        return String(val).trim() === '';
-    }
-
-    function entryFieldContainer(el) {
-        if (!el) return null;
-        var printFillWrap = el.closest('.records-entry-print-fill__grid > div');
-        if (printFillWrap) {
-            return printFillWrap;
-        }
-        if (el.closest('.grid')) {
-            return el.closest('.grid').parentElement;
-        }
-        return el.parentElement;
-    }
-
     function entryPrintFillFieldVisible(el) {
         if (!el || el.disabled) {
             return false;
@@ -390,61 +371,6 @@
                 select.value = opt.value;
                 return;
             }
-        }
-    }
-
-    function ensureEntryFieldErrorEl(container) {
-        if (!container) return null;
-        var err = container.querySelector('.records-field-error');
-        if (!err) {
-            err = document.createElement('p');
-            err.className = 'records-field-error hidden';
-            err.setAttribute('role', 'alert');
-            container.appendChild(err);
-        }
-        return err;
-    }
-
-    function clearEntryFormValidation(form) {
-        if (!form) return;
-        form.querySelectorAll('.is-invalid').forEach(function (el) {
-            el.classList.remove('is-invalid');
-            el.removeAttribute('aria-invalid');
-        });
-        form.querySelectorAll('.records-field-error').forEach(function (el) {
-            el.textContent = '';
-            el.classList.add('hidden');
-        });
-    }
-
-    function setEntryFieldError(el, message) {
-        if (!el || !message) return;
-        el.classList.add('is-invalid');
-        el.setAttribute('aria-invalid', 'true');
-        var container = entryFieldContainer(el);
-        var err = ensureEntryFieldErrorEl(container);
-        if (err) {
-            err.textContent = message;
-            err.classList.remove('hidden');
-        }
-    }
-
-    function entryFieldErrorMessage(el, label) {
-        label = label || 'This field';
-        if (el.tagName === 'SELECT') {
-            return 'Select ' + label.toLowerCase() + '.';
-        }
-        return 'Enter ' + label.toLowerCase() + '.';
-    }
-
-    function scrollEntryFormToFirstError(form) {
-        var invalid = form.querySelector('.is-invalid');
-        if (!invalid) return;
-        if (typeof invalid.scrollIntoView === 'function') {
-            invalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-        if (typeof invalid.focus === 'function') {
-            invalid.focus();
         }
     }
 

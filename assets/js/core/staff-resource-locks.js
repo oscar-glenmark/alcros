@@ -204,26 +204,6 @@
         } catch (e) { /* ignore */ }
     }
 
-    function fetchBatchLocks(resourceType, ids) {
-        if (!resourceType || !ids || !ids.length) {
-            return Promise.resolve({});
-        }
-        var url = locksApiBase();
-        if (window.AlcrosPoll && typeof window.AlcrosPoll.buildUrl === 'function') {
-            url = window.AlcrosPoll.buildUrl(locksApiPath(), {
-                action: 'batch',
-                type: resourceType,
-                ids: ids.join(',')
-            });
-        } else {
-            url += (url.indexOf('?') >= 0 ? '&' : '?') + 'action=batch&type=' + encodeURIComponent(resourceType) + '&ids=' + encodeURIComponent(ids.join(','));
-        }
-        return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-            .then(function (res) { return res.json(); })
-            .then(function (data) { return (data && data.locks) || {}; })
-            .catch(function () { return {}; });
-    }
-
     function isBlocked(lock) {
         return lock && lock.active && !lock.held_by_you;
     }

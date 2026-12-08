@@ -91,17 +91,6 @@ function appointmentAllowsFollowUp(array $appointmentRow): bool
     return isStandaloneSpecialServiceAppointmentRow($appointmentRow);
 }
 
-function appointmentFollowUpBookUrl(string $serviceSlug): string
-{
-    $base = rtrim(appBaseUrl(), '/') . '/book_appointment.php';
-    $serviceSlug = trim($serviceSlug);
-    if ($serviceSlug === '') {
-        return $base;
-    }
-
-    return $base . '?service=' . rawurlencode($serviceSlug);
-}
-
 /** @return array<string, mixed>|null */
 function fetchAppointmentRowForFollowUp(PDO $pdo, int $appointmentId): ?array
 {

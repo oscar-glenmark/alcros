@@ -5,16 +5,6 @@ require_once __DIR__ . '/schema_reorganization.php';
 
 const CIVIL_RECORD_EDIT_LOCK_TTL = STAFF_RESOURCE_LOCK_TTL;
 
-function normalizeStaffId(?string $staffId): string
-{
-    return normalizeStaffLockStaffId($staffId);
-}
-
-function civilRecordStaffIdsMatch(?string $left, ?string $right): bool
-{
-    return staffResourceLockStaffIdsMatch($left, $right);
-}
-
 function ensureCivilRecordEditLocksTable(PDO $pdo): void
 {
     ensureAlcrosSchemaReorganization($pdo);
@@ -41,11 +31,6 @@ function purgeExpiredCivilRecordEditLocks(PDO $pdo): void
 {
     ensureCivilRecordEditLocksTable($pdo);
     purgeExpiredStaffResourceLocks($pdo);
-}
-
-function civilRecordEditLockIsActive(?array $lock): bool
-{
-    return staffResourceLockIsActive($lock);
 }
 
 function civilRecordEditLockHeldByStaff(?array $lock, string $staffId): bool

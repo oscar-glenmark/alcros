@@ -130,35 +130,6 @@ function alcrosRequestScheme(): string
     return alcrosRequestIsHttps() ? 'https' : 'http';
 }
 
-/** @return list<string> */
-function alcrosDatabaseHelpLines(): array
-{
-    if (alcrosIsLocalOfficeInstall()) {
-        return [
-            'Start MySQL in the XAMPP Control Panel, then refresh.',
-            'First-time setup: open install.php once while MySQL is running.',
-            'Check config/database.php or config/database.local.php on the server.',
-        ];
-    }
-
-    return [
-        'Confirm MySQL is running in your SmarterASP hosting control panel.',
-        'Copy config/database.local.php.example to config/database.local.php with your MySQL host, database name, user, and password.',
-        'Import database/alcros.sql via phpMyAdmin, or run install.php once before going live.',
-    ];
-}
-
-function alcrosDatabaseHelpHtml(): string
-{
-    $lines = alcrosDatabaseHelpLines();
-    $parts = array_map(
-        static fn (string $line): string => '<li>' . htmlspecialchars($line) . '</li>',
-        $lines
-    );
-
-    return '<ul class="list-disc pl-5 text-left text-sm space-y-1">' . implode('', $parts) . '</ul>';
-}
-
 function alcrosIisDenyWebConfigXml(): string
 {
     return <<<'XML'

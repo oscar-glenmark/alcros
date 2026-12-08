@@ -43,20 +43,6 @@ function queueRecoverStaleAnnouncements(PDO $pdo): void
     );
 }
 
-function queuePurposeHasActiveAnnouncement(PDO $pdo, string $purpose): bool
-{
-    ensureQueueAnnouncementTable($pdo);
-    $day = queueAnnouncementDaySql('requested_at');
-    $stmt = $pdo->prepare(
-        "SELECT 1 FROM queue_announcements
-         WHERE purpose = ? AND status IN ('pending', 'playing') AND $day
-         LIMIT 1"
-    );
-    $stmt->execute([$purpose]);
-
-    return (bool) $stmt->fetchColumn();
-}
-
 function queueFormatAnnouncementRow(array $row): array
 {
     return [

@@ -57,16 +57,6 @@ function adminPageStyles(string $page): string
     return $html;
 }
 
-/** Tab icon: images/favicon.png (via faviconLinkTag()). */
-function alcrosDocumentIconTags(): string
-{
-    if (!function_exists('faviconLinkTag')) {
-        require_once __DIR__ . '/helpers.php';
-    }
-
-    return faviconLinkTag();
-}
-
 function alcrosViewportMeta(string $variant = 'default'): string
 {
     $theme = $variant === 'staff' ? '#1e293b' : '#071428';
@@ -255,6 +245,7 @@ function adminCoreScripts(): string
         'core/confirm.js',
         'core/loading.js',
         'core/action-result.js',
+        'core/stop-propagation.js',
         'core/poll.js',
         'core/poll-config.js',
         'admin/admin-live.js',

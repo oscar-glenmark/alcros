@@ -500,7 +500,7 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
                             data-request-row="<?= (int) $req['id'] ?>"
                             data-request="<?= htmlspecialchars(json_encode($viewData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>">
                             <?php if ($showBulkActions): ?>
-                            <td class="manage-bulk-col" onclick="event.stopPropagation()">
+                            <td class="manage-bulk-col" data-stop-propagation>
                                 <?php if ($canBulkSelect): ?>
                                 <input type="checkbox" form="manageBulkForm" name="bulk_ids[]" value="<?= (int) $req['id'] ?>" class="manage-bulk-check manage-bulk-row-check" aria-label="Select request <?= htmlspecialchars($req['tracking_code']) ?>">
                                 <?php endif; ?>
@@ -546,7 +546,7 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
                             </td>
                             <?php endif; ?>
                             <td class="manage-cell-actions">
-                                <div class="manage-row-actions" onclick="event.stopPropagation()">
+                                <div class="manage-row-actions" data-stop-propagation>
                                     <?php if (!$isRecentlyDeletedView): ?>
                                     <?php
                                     $rowStatus = normalizeRequestStatus((string) ($req['status'] ?? 'pending'));

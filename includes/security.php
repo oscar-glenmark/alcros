@@ -83,6 +83,26 @@ function bootstrapSecurity(): void
     ensureCsrfToken();
 }
 
+/**
+ * Per-request CSP nonce. Only inline <script> tags that carry this nonce may run,
+ * so code injected into a page (e.g. via a stored value) cannot execute.
+ */
+function alcrosCspNonce(): string
+{
+    static $nonce = null;
+    if ($nonce === null) {
+        $nonce = rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
+    }
+
+    return $nonce;
+}
+
+/** ` nonce="..."` attribute for inline <script> tags. */
+function alcrosCspNonceAttr(): string
+{
+    return ' nonce="' . alcrosCspNonce() . '"';
+}
+
 function sendSecurityHeaders(): void
 {
     static $sent = false;
@@ -97,7 +117,11 @@ function sendSecurityHeaders(): void
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header(
         'Content-Security-Policy: default-src \'self\'; '
-        . 'script-src \'self\' \'unsafe-inline\'; '
+        // Nonce: modern browsers ignore 'unsafe-inline' when a nonce is present (it stays only as an old-browser fallback).
+        // Inline event handlers (onclick=...) and unmarked inline scripts are blocked.
+        . 'script-src \'self\' \'nonce-' . alcrosCspNonce() . '\' \'unsafe-inline\'; '
+        . 'script-src-attr \'none\'; '
+        . 'object-src \'none\'; '
         . 'style-src \'self\' \'unsafe-inline\'; '
         . 'font-src \'self\' data:; '
         . 'img-src \'self\' data: https:; '

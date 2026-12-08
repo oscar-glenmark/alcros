@@ -332,39 +332,6 @@ function alcrosGoogleDriveValidateServiceAccount(array $serviceAccount): void
     }
 }
 
-function alcrosGoogleDriveSaveServiceAccountJson(string $json): void
-{
-    $json = trim($json);
-    if ($json === '') {
-        throw new InvalidArgumentException('Service account JSON is empty.');
-    }
-
-    $data = json_decode($json, true);
-    if (!is_array($data)) {
-        throw new InvalidArgumentException('Service account JSON is not valid JSON.');
-    }
-
-    alcrosGoogleDriveValidateServiceAccount($data);
-
-    $path = alcrosGoogleDriveServiceAccountPath();
-    if (file_put_contents($path, json_encode($data, JSON_UNESCAPED_SLASHES)) === false) {
-        throw new RuntimeException('Could not save service account JSON on the server.');
-    }
-
-    setSetting('registry_backup_gdrive_token', '');
-    setSetting('registry_backup_gdrive_token_exp', '0');
-}
-
-function alcrosGoogleDriveRemoveServiceAccount(): void
-{
-    $path = alcrosGoogleDriveServiceAccountPath();
-    if (is_file($path)) {
-        @unlink($path);
-    }
-    setSetting('registry_backup_gdrive_token', '');
-    setSetting('registry_backup_gdrive_token_exp', '0');
-}
-
 function alcrosGoogleDriveBase64UrlEncode(string $data): string
 {
     return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');

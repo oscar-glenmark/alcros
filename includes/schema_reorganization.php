@@ -5,28 +5,6 @@
 
 require_once __DIR__ . '/staff_resource_locks.php';
 
-function alcrosSchemaReorganizationApplied(PDO $pdo): bool
-{
-    try {
-        $pdo->query('SELECT 1 FROM civil_record_edit_locks LIMIT 1');
-
-        return false;
-    } catch (Throwable) {
-        // Table gone - assume migration ran (locks live in staff_resource_locks).
-    }
-
-    foreach (['staff_notifications', 'staff_push_events'] as $legacy) {
-        try {
-            $pdo->query("SELECT 1 FROM `$legacy` LIMIT 1");
-
-            return false;
-        } catch (Throwable) {
-        }
-    }
-
-    return true;
-}
-
 function ensureAlcrosSchemaReorganization(PDO $pdo): void
 {
     static $done = false;

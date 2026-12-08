@@ -73,8 +73,7 @@
         return '<div class="admin-id-preview-card">' +
             '<span class="admin-id-preview-label">' + escapeAttr(sideLabel(label)) + '</span>' +
             '<div class="admin-id-preview-media">' +
-            '<img src="' + safeEmbedPath + '" alt="' + escapeAttr(label) + '" class="admin-id-preview-image" draggable="false"' + loadAttr +
-            ' onerror="this.classList.add(\'admin-id-preview-image--error\');this.alt=\'Preview unavailable\';">' +
+            '<img src="' + safeEmbedPath + '" alt="' + escapeAttr(label) + '" class="admin-id-preview-image" draggable="false"' + loadAttr + '>' +
             '</div>' +
             openLink(label, embedPath, false) +
             '</div>';
@@ -87,6 +86,15 @@
         }
         return '<div class="admin-id-preview-grid">' + html + '</div>';
     }
+
+    // Broken ID image → show the "unavailable" state (replaces inline onerror, blocked by CSP).
+    // Image error events don't bubble, so listen in the capture phase.
+    document.addEventListener('error', function (e) {
+        var img = e.target;
+        if (!img || img.tagName !== 'IMG' || !img.classList.contains('admin-id-preview-image')) return;
+        img.classList.add('admin-id-preview-image--error');
+        img.alt = 'Preview unavailable';
+    }, true);
 
     global.AlcrosIdPreview = {
         renderGrid: renderIdPreviewGrid,

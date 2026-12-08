@@ -76,28 +76,6 @@ function applyCsvDateNormalization(array $input): array
     return $input;
 }
 
-/** First / middle / last for marriage entry form (matches print fill field names). */
-function civilRecordSpouseNamePartsForForm(array $record, string $prefix): array
-{
-    $parts = personNamePartsFromInput($record, $prefix);
-    if ($parts['first_name'] !== '' && $parts['last_name'] !== '') {
-        return $parts;
-    }
-
-    $full = trim((string) ($record[$prefix . '_name'] ?? ''));
-    if ($full === '') {
-        return ['first_name' => '', 'middle_name' => null, 'last_name' => ''];
-    }
-
-    $split = splitFullName($full);
-
-    return [
-        'first_name'  => $split['first'],
-        'middle_name' => $split['middle'] !== '' ? $split['middle'] : null,
-        'last_name'   => $split['last'],
-    ];
-}
-
 function normalizeMarriageSpouseNames(array $input): array
 {
     if (trim((string) ($input['husband_name'] ?? '')) === '') {

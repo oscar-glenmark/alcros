@@ -815,7 +815,7 @@ $pageHeaderMeta = $awaitingAllDates
                             data-appointment-row="<?= (int) $ap['id'] ?>"
                             data-appointment="<?= htmlspecialchars(json_encode($viewData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>">
                             <?php if ($showBulkActions): ?>
-                            <td class="manage-bulk-col" onclick="event.stopPropagation()">
+                            <td class="manage-bulk-col" data-stop-propagation>
                                 <?php if ($canBulkSelect): ?>
                                 <input type="checkbox" form="manageBulkForm" name="bulk_ids[]" value="<?= (int) $ap['id'] ?>" class="manage-bulk-check manage-bulk-row-check" aria-label="Select appointment <?= htmlspecialchars($ap['appointment_code']) ?>">
                                 <?php endif; ?>
@@ -858,7 +858,7 @@ $pageHeaderMeta = $awaitingAllDates
                             </td>
                             <?php endif; ?>
                             <td class="manage-cell-actions">
-                                <div class="manage-row-actions" onclick="event.stopPropagation()">
+                                <div class="manage-row-actions" data-stop-propagation>
                                     <?php if (!$isRecentlyDeletedView): ?>
                                     <?php
                                     $rowStatus = (string) ($ap['status'] ?? 'scheduled');

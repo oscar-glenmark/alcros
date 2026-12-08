@@ -310,21 +310,6 @@ function hydrateStaffFromDatabase(array $staff): ?array
     return $staff;
 }
 
-function staffAuthTokenForSession(): ?string
-{
-    $sessionStaff = getStaffFromSession();
-    if (!$sessionStaff) {
-        return null;
-    }
-
-    $hydrated = hydrateStaffFromDatabase($sessionStaff);
-    if (!$hydrated) {
-        return null;
-    }
-
-    return createStaffAuthToken($hydrated);
-}
-
 function getAuthenticatedStaff(bool $lightweight = false): ?array
 {
     static $resolved = false;

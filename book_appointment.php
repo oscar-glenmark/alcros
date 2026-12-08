@@ -47,8 +47,8 @@ if ($isPsaDocumentsBooking) {
 $postedPsaTypeKey = $isPsaDocumentsBooking && $_SERVER['REQUEST_METHOD'] === 'POST'
     ? trim($_POST['service_type'] ?? '')
     : '';
-$date        = $_POST['appointment_date'] ?? '';
-$time        = $_POST['appointment_time'] ?? '';
+$date        = is_string($_POST['appointment_date'] ?? null) ? $_POST['appointment_date'] : '';
+$time        = is_string($_POST['appointment_time'] ?? null) ? $_POST['appointment_time'] : '';
 $notifyEmail = isset($_POST['notify_email']) && (string) $_POST['notify_email'] === '1';
 $notifySms   = isset($_POST['notify_sms']) && (string) $_POST['notify_sms'] === '1';
 $gmailVerified = isGmailVerifiedInSession($email);

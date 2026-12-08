@@ -10,25 +10,6 @@
         return { text: '#94a3b8', grid: '#f1f5f9', tooltip: '#0f172a' };
     }
 
-    function applyChartTheme() {
-        var palette = chartPalette();
-        Chart.defaults.color = palette.text;
-        charts.forEach(function (chart) {
-            if (!chart || !chart.options) return;
-            if (chart.options.scales) {
-                Object.keys(chart.options.scales).forEach(function (axisKey) {
-                    var axis = chart.options.scales[axisKey];
-                    if (axis.grid) axis.grid.color = palette.grid;
-                    if (axis.ticks) axis.ticks.color = palette.text;
-                });
-            }
-            if (chart.options.plugins && chart.options.plugins.tooltip) {
-                chart.options.plugins.tooltip.backgroundColor = palette.tooltip;
-            }
-            chart.update('none');
-        });
-    }
-
     Chart.defaults.font.family = 'Inter, sans-serif';
     Chart.defaults.font.size = 11;
     Chart.defaults.color = chartPalette().text;

@@ -517,20 +517,3 @@ function forceReleaseStaffResourceLock(
     return true;
 }
 
-function releaseStaffResourceLockIfTerminal(PDO $pdo, string $resourceType, int $resourceId): void
-{
-    if ($resourceId <= 0) {
-        return;
-    }
-
-    $eligible = match ($resourceType) {
-        STAFF_LOCK_TYPE_REQUEST => !documentRequestLockEligible($pdo, $resourceId),
-        STAFF_LOCK_TYPE_APPOINTMENT => !appointmentLockEligible($pdo, $resourceId),
-        default => false,
-    };
-
-    if ($eligible) {
-        $pdo->prepare('DELETE FROM staff_resource_locks WHERE resource_type = ? AND resource_id = ?')
-            ->execute([$resourceType, $resourceId]);
-    }
-}

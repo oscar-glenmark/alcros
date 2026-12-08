@@ -34,38 +34,6 @@ function systemErrorsMaintenanceUrl(): string
     return buildAuthUrl('system_settings.php', ['tab' => 'admin-tools', 'admin_sub' => 'maintenance']);
 }
 
-/** Insert or update an error row without reopening one the staff already resolved. */
-function upsertSystemError(
-    PDO $pdo,
-    string $errorKey,
-    string $category,
-    string $title,
-    string $reason,
-    string $fixAction,
-    ?string $href = null
-): void {
-    ensureSystemErrorsTable($pdo);
-    $stmt = $pdo->prepare(
-        'INSERT INTO system_errors (error_key, category, title, reason, fix_action, href, resolved_at, resolved_by)
-         VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)
-         ON DUPLICATE KEY UPDATE
-            category = IF(resolved_at IS NULL, VALUES(category), category),
-            title = IF(resolved_at IS NULL, VALUES(title), title),
-            reason = IF(resolved_at IS NULL, VALUES(reason), reason),
-            fix_action = IF(resolved_at IS NULL, VALUES(fix_action), fix_action),
-            href = IF(resolved_at IS NULL, VALUES(href), href),
-            updated_at = IF(resolved_at IS NULL, CURRENT_TIMESTAMP, updated_at)'
-    );
-    $stmt->execute([
-        $errorKey,
-        $category,
-        $title,
-        mb_substr($reason, 0, 500),
-        $fixAction,
-        $href ?? systemErrorsMaintenanceUrl(),
-    ]);
-}
-
 /** Open or reopen an active system error when a condition is currently detected. */
 function raiseSystemError(
     PDO $pdo,
@@ -142,15 +110,6 @@ function fetchActiveSystemErrors(PDO $pdo): array
     );
 
     return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
-}
-
-function countActiveSystemErrors(PDO $pdo): int
-{
-    ensureSystemErrorsTable($pdo);
-
-    return (int) $pdo->query(
-        'SELECT COUNT(*) FROM system_errors WHERE resolved_at IS NULL AND error_key NOT LIKE \'login-lockout-%\''
-    )->fetchColumn();
 }
 
 function reminderSchedulerTickPath(): string

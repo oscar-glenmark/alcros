@@ -142,34 +142,6 @@ function civilRecordBirthChildEntryRequiredKeys(): array
     ];
 }
 
-/** @return list<string> Manual death entry + legacy strict CSV (superseded for import by civilRecordDeathCsvImportRequiredKeys). */
-function civilRecordDeathDeceasedEntryRequiredKeys(): array
-{
-    return [
-        'first_name',
-        'last_name',
-        'birth_date',
-        'registration_date',
-        'sex',
-        'residence_deceased',
-        'residence_length_place',
-        'residence_length_ph',
-        'nationality',
-        'civil_status',
-        'religion',
-        'place',
-        'age_death_years',
-        'age_death_months',
-        'age_death_days',
-        'age_death_hours',
-        'age_death_minutes',
-        'occupation',
-        'place_of_burial',
-        'surviving_spouse_name',
-        'surviving_spouse_address',
-    ];
-}
-
 /** @return list<string> Minimum columns for bulk death CSV import (staff can complete other fields later). */
 function civilRecordDeathCsvImportRequiredKeys(): array
 {
@@ -521,18 +493,6 @@ function civilRecordViewSections(string $type, ?PDO $pdo = null): array
     }
 
     return $sections;
-}
-
-/** @return array<string, string> */
-function civilRecordPrintFillFieldLabels(string $type): array
-{
-    if (!function_exists('printFieldCatalog')) {
-        require_once __DIR__ . '/print_field_definitions.php';
-    }
-
-    $catalog = printFieldCatalog()[$type] ?? [];
-
-    return array_merge($catalog['front'] ?? [], $catalog['back'] ?? []);
 }
 
 /** Apply detail-table values from user/CSV input onto a normalized record payload. */

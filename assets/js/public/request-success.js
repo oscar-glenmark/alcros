@@ -41,6 +41,18 @@
         return Promise.resolve(window.confirm(message));
     }
 
+    function showCancelError(message) {
+        if (window.AlcrosActionResult && typeof window.AlcrosActionResult.show === 'function') {
+            window.AlcrosActionResult.show('error', message, {
+                title: 'Unable to cancel',
+                badge: 'Notice',
+                buttonLabel: 'OK'
+            });
+            return;
+        }
+        window.alert(message);
+    }
+
     cancelBtn.addEventListener('click', function () {
         var confirmMsg = cancelType === 'appointment'
             ? 'Cancel this appointment? Your time slot will be released and staff will not confirm this visit.'
@@ -52,7 +64,7 @@
             }
 
             if (!csrfEl || !cancelCode) {
-                window.alert('Unable to cancel from this page. Please refresh and try again.');
+                showCancelError('Unable to cancel from this page. Please refresh and try again.');
                 return;
             }
 
@@ -94,7 +106,7 @@
                 .catch(function (err) {
                     cancelBtn.disabled = false;
                     cancelBtn.textContent = cancelWrap.getAttribute('data-cancel-label') || 'Cancel';
-                    window.alert(err.message || 'Unable to cancel. Please use Track or contact the office.');
+                    showCancelError(err.message || 'Unable to cancel. Please use Track or contact the office.');
                 });
         });
     });

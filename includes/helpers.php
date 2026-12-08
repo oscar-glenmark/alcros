@@ -2290,7 +2290,7 @@ function getBookedVisitTimesForCalendar(PDO $pdo, string $date, string $bookingT
              WHERE dr.appointment_date = ?
                AND dr.appointment_time IS NOT NULL
                AND dr.appointment_time != ''
-               AND " . documentRequestHoldsVisitSlotSql('dr') . '
+               AND " . documentRequestReservesPickupSlotSql('dr') . '
              ORDER BY dr.appointment_time ASC'
         );
         $reqStmt->execute([$date]);
@@ -2372,6 +2372,27 @@ function documentRequestHoldsVisitSlotSql(string $drAlias = 'dr'): string
 }
 
 /**
+ * SQL condition used only for certificate pickup booking (can a citizen take this slot?).
+ * A request keeps its date/time reserved while pending, after staff confirm it, and after it is completed.
+ * The slot is released only when the request is cancelled/rejected/deleted, or its linked visit
+ * at that same date/time was cancelled or marked no-show.
+ * (Staff calendar counts keep using documentRequestHoldsVisitSlotSql().)
+ */
+function documentRequestReservesPickupSlotSql(string $drAlias = 'dr', string $aAlias = 'rel_a'): string
+{
+    return "$drAlias.deleted_at IS NULL
+           AND $drAlias.status <> 'rejected'
+           AND NOT EXISTS (
+               SELECT 1 FROM appointments $aAlias
+               WHERE $aAlias.tracking_code = $drAlias.tracking_code
+                 AND $aAlias.deleted_at IS NULL
+                 AND $aAlias.appointment_date = $drAlias.appointment_date
+                 AND TIME_FORMAT($aAlias.appointment_time, '%H:%i:%s') = TIME_FORMAT($drAlias.appointment_time, '%H:%i:%s')
+                 AND $aAlias.status IN ('cancelled', 'no_show')
+           )";
+}
+
+/**
  * Whether another booking already holds this date/time.
  *
  * @param ?string $excludeTrackingCode Ignore holds tied to this document request tracking code
@@ -2399,7 +2420,7 @@ function appointmentSlotIsTaken(
         $reqSql = 'SELECT COUNT(*) FROM document_requests dr
              WHERE dr.appointment_date = ?
                AND ' . appointmentSlotTimeMatchesSql('dr.appointment_time') . '
-               AND ' . documentRequestHoldsVisitSlotSql('dr');
+               AND ' . documentRequestReservesPickupSlotSql('dr');
         $reqParams = [$date, $normalized];
         if ($excludeTrackingCode !== null && $excludeTrackingCode !== '') {
             $reqSql .= ' AND dr.tracking_code != ?';

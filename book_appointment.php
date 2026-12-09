@@ -364,15 +364,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block text-[11px] font-bold mb-1">First Name *</label>
-                    <input type="text" name="first_name" required placeholder="First name" value="<?= htmlspecialchars($firstName) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
+                    <input type="text" name="first_name" data-capitalize-words required placeholder="First name" value="<?= htmlspecialchars($firstName) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold mb-1">Middle Name</label>
-                    <input type="text" name="middle_name" placeholder="Middle name(Optional)" value="<?= htmlspecialchars((string) ($middleName ?? '')) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
+                    <input type="text" name="middle_name" data-capitalize-words placeholder="Middle name(Optional)" value="<?= htmlspecialchars((string) ($middleName ?? '')) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold mb-1">Last Name *</label>
-                    <input type="text" name="last_name" required placeholder="Last name" value="<?= htmlspecialchars($lastName) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
+                    <input type="text" name="last_name" data-capitalize-words required placeholder="Last name" value="<?= htmlspecialchars($lastName) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                 </div>
             </div>
             <div>
@@ -523,6 +523,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script type="application/json" id="alcrosOfficeHolidayConfig"><?= json_encode(officeHolidayClientConfig(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?></script>
     <?= scriptTag('public/appointment-slots.js') ?>
     <?= scriptTag('public/forms.js') ?>
+    <?= scriptTag('public/name-capitalize.js') ?>
     <?php require __DIR__ . '/includes/citizen_mobile_tabbar.php'; ?>
     <?php require __DIR__ . '/includes/track_floating.php'; ?>
     <?= scriptTag('public/track-floating.js') ?>

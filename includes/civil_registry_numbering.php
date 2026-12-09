@@ -364,3 +364,250 @@ function civilRegistryCsvImportSaveError(PDOException $e, array $parsed, string 
 
     return 'could not save "' . $name . '".';
 }
+
+/*
+ * Book and page numbering (per record type).
+ * Each register book holds CIVIL_REGISTRY_PAGES_PER_BOOK pages of CIVIL_REGISTRY_RECORDS_PER_PAGE records.
+ * Book numbers never restart; only plain-number book/page values are counted.
+ * Records in Recently deleted still occupy their page (the entry exists in the physical book).
+ */
+const CIVIL_REGISTRY_RECORDS_PER_PAGE = 20;
+const CIVIL_REGISTRY_PAGES_PER_BOOK = 500;
+
+function civilRegistryPlainNumber(mixed $value): ?int
+{
+    $value = trim((string) ($value ?? ''));
+    if ($value === '' || !preg_match('/^\d{1,9}$/', $value)) {
+        return null;
+    }
+    $number = (int) $value;
+
+    return $number > 0 ? $number : null;
+}
+
+/**
+ * Per-request state: which types hold the book/page lock, and (inside an import transaction)
+ * the last occupied slot so large imports don't rescan the table for every row.
+ *
+ * @return array{held: array<string, true>, last: array<string, array{0:int,1:int,2:int}>}
+ */
+function &civilRegistryBookPageState(): array
+{
+    static $state = ['held' => [], 'last' => []];
+
+    return $state;
+}
+
+function civilRegistryBookPageLockName(string $recordType): string
+{
+    return 'alcros_civil_book_page_' . $recordType;
+}
+
+function civilRegistryBookPageLock(PDO $pdo, string $recordType): void
+{
+    $state = &civilRegistryBookPageState();
+    if (isset($state['held'][$recordType])) {
+        return;
+    }
+    $stmt = $pdo->prepare('SELECT GET_LOCK(?, 20)');
+    $stmt->execute([civilRegistryBookPageLockName($recordType)]);
+    if ((int) $stmt->fetchColumn() !== 1) {
+        throw new InvalidArgumentException('Another save is assigning book and page numbers right now. Please try again in a moment.');
+    }
+    $state['held'][$recordType] = true;
+    unset($state['last'][$recordType]);
+}
+
+/** Inside a transaction the lock stays until the connection closes (after commit), so uncommitted rows are never missed. */
+function civilRegistryBookPageUnlock(PDO $pdo, string $recordType): void
+{
+    $state = &civilRegistryBookPageState();
+    if (!isset($state['held'][$recordType]) || $pdo->inTransaction()) {
+        return;
+    }
+    try {
+        $stmt = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+        $stmt->execute([civilRegistryBookPageLockName($recordType)]);
+    } finally {
+        unset($state['held'][$recordType], $state['last'][$recordType]);
+    }
+}
+
+function civilRegistryNumericBookPageSql(): string
+{
+    return "book_number REGEXP '^[0-9]+$' AND page_number REGEXP '^[0-9]+$'
+            AND CAST(book_number AS UNSIGNED) > 0 AND CAST(page_number AS UNSIGNED) > 0";
+}
+
+/** Inside a transaction, read the latest committed rows (not the transaction snapshot taken before the lock). */
+function civilRegistryLatestReadSql(PDO $pdo): string
+{
+    return $pdo->inTransaction() ? ' LOCK IN SHARE MODE' : '';
+}
+
+function civilRegistryCountRecordsOnPage(PDO $pdo, string $recordType, int $book, int $page, ?int $excludeRecordId = null): int
+{
+    $sql = 'SELECT COUNT(*) FROM civil_records
+            WHERE record_type = ? AND ' . civilRegistryNumericBookPageSql() . '
+              AND CAST(book_number AS UNSIGNED) = ? AND CAST(page_number AS UNSIGNED) = ?';
+    $params = [$recordType, $book, $page];
+    if ($excludeRecordId !== null && $excludeRecordId > 0) {
+        $sql .= ' AND id != ?';
+        $params[] = $excludeRecordId;
+    }
+    $stmt = $pdo->prepare($sql . civilRegistryLatestReadSql($pdo));
+    $stmt->execute($params);
+
+    return (int) $stmt->fetchColumn();
+}
+
+/** @return array{0:int,1:int,2:int}|null [book, page, records on that page] of the highest occupied slot */
+function civilRegistryLastOccupiedSlot(PDO $pdo, string $recordType): ?array
+{
+    $numeric = civilRegistryNumericBookPageSql();
+    $stmt = $pdo->prepare("SELECT MAX(CAST(book_number AS UNSIGNED)) FROM civil_records WHERE record_type = ? AND {$numeric}" . civilRegistryLatestReadSql($pdo));
+    $stmt->execute([$recordType]);
+    $book = (int) $stmt->fetchColumn();
+    if ($book <= 0) {
+        return null;
+    }
+    $stmt = $pdo->prepare(
+        "SELECT MAX(CAST(page_number AS UNSIGNED)) FROM civil_records
+         WHERE record_type = ? AND {$numeric} AND CAST(book_number AS UNSIGNED) = ?" . civilRegistryLatestReadSql($pdo)
+    );
+    $stmt->execute([$recordType, $book]);
+    $page = (int) $stmt->fetchColumn();
+
+    return [$book, $page, civilRegistryCountRecordsOnPage($pdo, $recordType, $book, $page)];
+}
+
+/** Records a saved slot in the import-transaction cache (call while holding the lock). */
+function civilRegistryBookPageNoteSaved(PDO $pdo, string $recordType, int $book, int $page): void
+{
+    $state = &civilRegistryBookPageState();
+    if (!$pdo->inTransaction() || !isset($state['last'][$recordType])) {
+        return;
+    }
+    [$lastBook, $lastPage, $count] = $state['last'][$recordType];
+    if ($book === $lastBook && $page === $lastPage) {
+        $state['last'][$recordType][2] = $count + 1;
+    } elseif ($book > $lastBook || ($book === $lastBook && $page > $lastPage)) {
+        // Beyond the previous highest slot, so nothing else was on this page yet.
+        $state['last'][$recordType] = [$book, $page, 1];
+    }
+}
+
+/** @return array{0:int,1:int} Next free [book, page]. Call while holding the lock. */
+function civilRegistryNextBookPage(PDO $pdo, string $recordType): array
+{
+    $state = &civilRegistryBookPageState();
+    $useCache = $pdo->inTransaction();
+    $last = ($useCache && isset($state['last'][$recordType]))
+        ? $state['last'][$recordType]
+        : civilRegistryLastOccupiedSlot($pdo, $recordType);
+
+    if ($last === null) {
+        $next = [1, 1];
+    } else {
+        [$book, $page, $count] = $last;
+        if ($count < CIVIL_REGISTRY_RECORDS_PER_PAGE) {
+            $next = [$book, $page];
+        } elseif ($page + 1 > CIVIL_REGISTRY_PAGES_PER_BOOK) {
+            $next = [$book + 1, 1];
+        } else {
+            $next = [$book, $page + 1];
+        }
+    }
+
+    if ($useCache) {
+        $state['last'][$recordType] = $last ?? [$next[0], $next[1], 0];
+    }
+
+    return $next;
+}
+
+/**
+ * Fills a blank book/page on new records and checks manually typed ones.
+ * Returns true when the caller must call civilRegistryBookPageUnlock() after saving.
+ */
+function civilRegistryPrepareBookPage(PDO $pdo, string $recordType, array &$data, ?int $recordId, bool $fromCsvImport): bool
+{
+    if (!in_array($recordType, ['birth', 'death', 'marriage'], true)) {
+        return false;
+    }
+    $isInsert = $recordId === null;
+    $bookRaw = trim((string) ($data['book_number'] ?? ''));
+    $pageRaw = trim((string) ($data['page_number'] ?? ''));
+
+    if ($isInsert && $bookRaw === '' && $pageRaw === '') {
+        civilRegistryBookPageLock($pdo, $recordType);
+        try {
+            [$book, $page] = civilRegistryNextBookPage($pdo, $recordType);
+        } catch (Throwable $e) {
+            civilRegistryBookPageUnlock($pdo, $recordType);
+            throw $e;
+        }
+        $data['book_number'] = (string) $book;
+        $data['page_number'] = (string) $page;
+        civilRegistrySyncBookPageIntoPrintFill($data);
+
+        return true;
+    }
+
+    $book = civilRegistryPlainNumber($bookRaw);
+    $page = civilRegistryPlainNumber($pageRaw);
+    if ($book === null || $page === null) {
+        return false; // Partial or non-numeric values are saved exactly as entered.
+    }
+
+    if (!$isInsert) {
+        $stmt = $pdo->prepare('SELECT book_number, page_number FROM civil_records WHERE id = ? LIMIT 1');
+        $stmt->execute([$recordId]);
+        $current = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        if (civilRegistryPlainNumber($current['book_number'] ?? null) === $book
+            && civilRegistryPlainNumber($current['page_number'] ?? null) === $page) {
+            return false; // Book/page unchanged on edit: never re-checked or renumbered.
+        }
+    }
+
+    civilRegistryBookPageLock($pdo, $recordType);
+    try {
+        if (!$fromCsvImport) {
+            if ($page > CIVIL_REGISTRY_PAGES_PER_BOOK) {
+                throw new InvalidArgumentException(
+                    'Page ' . $page . ' does not exist: each register book has '
+                    . CIVIL_REGISTRY_PAGES_PER_BOOK . ' pages. Leave book and page blank to assign them automatically.'
+                );
+            }
+            if (civilRegistryCountRecordsOnPage($pdo, $recordType, $book, $page, $recordId) >= CIVIL_REGISTRY_RECORDS_PER_PAGE) {
+                throw new InvalidArgumentException(
+                    'Book ' . $book . ', page ' . $page . ' already has ' . CIVIL_REGISTRY_RECORDS_PER_PAGE
+                    . ' ' . civilRecordTypeLabel($recordType) . ' records. Choose another page, or leave book and page blank to assign them automatically.'
+                );
+            }
+        }
+    } catch (Throwable $e) {
+        civilRegistryBookPageUnlock($pdo, $recordType);
+        throw $e;
+    }
+
+    return true;
+}
+
+/** Keeps the print fill copy of book/page in step with the columns (same as registry_number). */
+function civilRegistrySyncBookPageIntoPrintFill(array &$data): void
+{
+    if (empty($data['print_fill_data']) || !is_string($data['print_fill_data'])) {
+        return;
+    }
+    $fill = json_decode($data['print_fill_data'], true);
+    if (!is_array($fill)) {
+        return;
+    }
+    $fill['book_number'] = (string) ($data['book_number'] ?? '');
+    $fill['page_number'] = (string) ($data['page_number'] ?? '');
+    $encoded = json_encode($fill, JSON_UNESCAPED_UNICODE);
+    if ($encoded !== false) {
+        $data['print_fill_data'] = $encoded;
+    }
+}

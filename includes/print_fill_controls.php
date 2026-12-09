@@ -448,6 +448,10 @@ function renderPrintFillFieldInput(array $fillField, array $options = []): void
         $placeholder = printFillDefaultPlaceholder($fieldName, (string) ($fillField['label'] ?? ''));
     }
 
+    if (in_array($fieldName, ['book_number', 'page_number'], true) && ($entryCtx['registry_ui'] ?? '') === 'auto') {
+        $placeholder = 'Assigned automatically if left blank';
+    }
+
     if ($fieldName === 'registry_number' && !empty($entryCtx['registry_ui'])) {
         $isAuto = ($entryCtx['registry_ui'] ?? '') === 'auto';
         $roClass = trim($classes . ' bg-slate-50 text-slate-600 cursor-not-allowed');

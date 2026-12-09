@@ -402,7 +402,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <option value="<?= htmlspecialchars($typeKey) ?>" <?= $typeSelected ? 'selected' : '' ?>><?= htmlspecialchars($typeLabel) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="text-[10px] text-gray-500 mt-1">Request PSA Documents - choose birth, death, or marriage certificates.</p>
+                    <p class="text-[10px] text-gray-500 mt-1">Copy Issuance - choose birth, death, or marriage certificates.</p>
                 </div>
                 <?php elseif ($isPsaDocumentsBooking): ?>
                 <select name="service_type" required class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">

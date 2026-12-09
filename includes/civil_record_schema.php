@@ -1227,67 +1227,85 @@ function saveCivilRecord(PDO $pdo, array $data, ?int $recordId = null, array $op
 
     $isInsert = $recordId === null;
     $fromCsvImport = !empty($options['from_csv_import']);
-    $registry = civilRegistryNormalizeRegistryNumber($data['registry_number'] ?? null);
+    // Book/page: auto-assign on new records left blank; check manually typed pages (20 records, 500 pages per book).
+    // Taken before the registry number so same-type saves run one at a time until the row is written.
+    $bookPageLocked = civilRegistryPrepareBookPage($pdo, $type, $data, $recordId, $fromCsvImport);
 
-    if ($isInsert && !$fromCsvImport && $registry === null) {
-        $eventYear = civilRegistryEventYearFromRecordData($data);
-        $registry = civilRegistryAllocateNextNumber($pdo, $type, [
-            'event_year' => $eventYear,
-        ]);
-        $data['registry_number'] = $registry;
-        if ($type === 'death' && trim((string) ($data['code_number'] ?? '')) === '') {
-            $data['code_number'] = $registry;
-        }
-        if (!empty($data['print_fill_data']) && is_string($data['print_fill_data'])) {
-            $fill = json_decode($data['print_fill_data'], true);
-            if (is_array($fill)) {
-                $fill['registry_number'] = $registry;
-                $encoded = json_encode($fill, JSON_UNESCAPED_UNICODE);
-                if ($encoded !== false) {
-                    $data['print_fill_data'] = $encoded;
+    try {
+        $registry = civilRegistryNormalizeRegistryNumber($data['registry_number'] ?? null);
+
+        if ($isInsert && !$fromCsvImport && $registry === null) {
+            $eventYear = civilRegistryEventYearFromRecordData($data);
+            $registry = civilRegistryAllocateNextNumber($pdo, $type, [
+                'event_year' => $eventYear,
+            ]);
+            $data['registry_number'] = $registry;
+            if ($type === 'death' && trim((string) ($data['code_number'] ?? '')) === '') {
+                $data['code_number'] = $registry;
+            }
+            if (!empty($data['print_fill_data']) && is_string($data['print_fill_data'])) {
+                $fill = json_decode($data['print_fill_data'], true);
+                if (is_array($fill)) {
+                    $fill['registry_number'] = $registry;
+                    $encoded = json_encode($fill, JSON_UNESCAPED_UNICODE);
+                    if ($encoded !== false) {
+                        $data['print_fill_data'] = $encoded;
+                    }
                 }
             }
+        } elseif ($registry !== null) {
+            $data['registry_number'] = $registry;
+            if (civilRegistryNumberExists($pdo, $type, $registry, $isInsert ? null : $recordId)) {
+                throw new InvalidArgumentException(
+                    'Registry number "' . $registry . '" is already used for another '
+                    . civilRecordTypeLabel($type) . ' record.'
+                );
+            }
+        } else {
+            $data['registry_number'] = null;
         }
-    } elseif ($registry !== null) {
-        $data['registry_number'] = $registry;
-        if (civilRegistryNumberExists($pdo, $type, $registry, $isInsert ? null : $recordId)) {
-            throw new InvalidArgumentException(
-                'Registry number "' . $registry . '" is already used for another '
-                . civilRecordTypeLabel($type) . ' record.'
+
+        $baseFields = civilRecordBaseFieldNames();
+        $basePayload = [];
+        foreach ($baseFields as $field) {
+            if (array_key_exists($field, $data)) {
+                $basePayload[$field] = $data[$field];
+            }
+        }
+
+        if ($recordId === null) {
+            $columns = array_keys($basePayload);
+            $stmt = $pdo->prepare(
+                'INSERT INTO civil_records (' . implode(', ', $columns) . ') VALUES (' . implode(', ', array_fill(0, count($columns), '?')) . ')'
             );
+            $stmt->execute(array_values($basePayload));
+            $recordId = (int) $pdo->lastInsertId();
+        } else {
+            $sets = implode(', ', array_map(static fn ($field) => "$field = ?", array_keys($basePayload)));
+            $stmt = $pdo->prepare("UPDATE civil_records SET $sets WHERE id = ?");
+            $stmt->execute([...array_values($basePayload), $recordId]);
         }
-    } else {
-        $data['registry_number'] = null;
-    }
 
-    $baseFields = civilRecordBaseFieldNames();
-    $basePayload = [];
-    foreach ($baseFields as $field) {
-        if (array_key_exists($field, $data)) {
-            $basePayload[$field] = $data[$field];
-        }
-    }
-
-    if ($recordId === null) {
-        $columns = array_keys($basePayload);
-        $stmt = $pdo->prepare(
-            'INSERT INTO civil_records (' . implode(', ', $columns) . ') VALUES (' . implode(', ', array_fill(0, count($columns), '?')) . ')'
+        saveCivilRecordTypeDetails(
+            $pdo,
+            $recordId,
+            $type,
+            $data,
+            !empty($options['insert_details_only'])
         );
-        $stmt->execute(array_values($basePayload));
-        $recordId = (int) $pdo->lastInsertId();
-    } else {
-        $sets = implode(', ', array_map(static fn ($field) => "$field = ?", array_keys($basePayload)));
-        $stmt = $pdo->prepare("UPDATE civil_records SET $sets WHERE id = ?");
-        $stmt->execute([...array_values($basePayload), $recordId]);
-    }
 
-    saveCivilRecordTypeDetails(
-        $pdo,
-        $recordId,
-        $type,
-        $data,
-        !empty($options['insert_details_only'])
-    );
+        if ($bookPageLocked && $isInsert) {
+            $savedBook = civilRegistryPlainNumber($data['book_number'] ?? null);
+            $savedPage = civilRegistryPlainNumber($data['page_number'] ?? null);
+            if ($savedBook !== null && $savedPage !== null) {
+                civilRegistryBookPageNoteSaved($pdo, $type, $savedBook, $savedPage);
+            }
+        }
+    } finally {
+        if ($bookPageLocked) {
+            civilRegistryBookPageUnlock($pdo, $type);
+        }
+    }
 
     return $recordId;
 }

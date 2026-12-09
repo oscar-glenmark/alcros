@@ -12,6 +12,7 @@ function appointmentServiceRequirementsKey(string $slug): string
         'request-psa-documents'      => 'request-psa-documents',
         'legitimation'               => 'legitimation',
         'cenomar'                    => 'cenomar',
+        'cenodeath'                  => 'cenodeath',
         'acknowledgement'            => 'acknowledgement',
         default                      => 'general',
     };
@@ -127,6 +128,30 @@ function appointmentServiceRequirementsBuiltinSpecs(): array
                     'sub'  => [
                         'Authorization Letter',
                         'Valid ID of Document Owner',
+                        'Valid ID of Authorized Representative',
+                    ],
+                ],
+            ],
+            'notes'    => ['Processing fee: PHP 210.00'],
+        ],
+        'cenodeath' => [
+            'title'    => 'CENODEATH',
+            'subtitle' => 'Certificate of No Record of Death',
+            'lead'     => '',
+            'items'    => [
+                ['text' => 'Valid Government-Issued ID'],
+                ['text' => 'Completely Accomplished CENODEATH Application Form'],
+                ['text' => 'Complete Name of the Deceased'],
+                ['text' => 'Date and Place of Death'],
+                ['text' => "Father's Complete Name"],
+                ['text' => "Mother's Complete Maiden Name"],
+                ['text' => 'Purpose of Request'],
+                ['text' => 'Number of Copies Needed'],
+                [
+                    'text' => 'If requested by an authorized representative:',
+                    'sub'  => [
+                        'Authorization Letter',
+                        'Valid ID of the Requester',
                         'Valid ID of Authorized Representative',
                     ],
                 ],

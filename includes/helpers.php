@@ -1575,6 +1575,7 @@ function getAppointmentServices(): array
         ['slug' => 'acknowledgement',     'label' => 'Acknowledgement',     'desc' => 'Official parent acknowledgement of a child.',                'icon' => 'shield-check',   'iconBg' => 'bg-teal-100 text-teal-500'],
         ['slug' => 'delayed-registration-birth', 'label' => 'Delayed Registration of Birth', 'desc' => 'Register a birth beyond the standard reporting period with required affidavit and documents.', 'icon' => 'baby', 'iconBg' => 'bg-sky-100 text-sky-600'],
         ['slug' => 'cenomar',             'label' => 'CENOMAR',             'desc' => 'Certificate of No Marriage - schedule an appointment.',        'icon' => 'file-text',      'iconBg' => 'bg-green-100 text-green-600'],
+        ['slug' => 'cenodeath',           'label' => 'CENODEATH',           'desc' => 'Certificate of No Record of Death - schedule an appointment.', 'icon' => 'file-x',         'iconBg' => 'bg-slate-100 text-slate-600'],
         ['slug' => 'request-psa-documents', 'label' => 'Request PSA Documents', 'desc' => 'Schedule an appointment to request PSA birth, death, or marriage certificates.', 'icon' => 'file-badge', 'iconBg' => 'bg-indigo-100 text-indigo-600'],
     ];
 }

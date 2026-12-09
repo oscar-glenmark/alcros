@@ -41,6 +41,10 @@ function officeFeesCatalog(): array
             'label'    => 'CENOMAR',
             'defaults' => ['Processing fee: PHP 210.00'],
         ],
+        'cenodeath' => [
+            'label'    => 'CENODEATH',
+            'defaults' => ['Processing fee: PHP 210.00'],
+        ],
         'acknowledgement' => [
             'label'    => 'Acknowledgement (R.A. 9255)',
             'defaults' => ['Processing fee: PHP 200.00'],

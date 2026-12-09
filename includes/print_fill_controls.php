@@ -21,6 +21,7 @@ function printFillSetDocumentWorkspaceContext(PDO $pdo, string $certificateType)
     printFillEntryFormSetContext([
         'registry_ui'  => 'auto',
         'book_options' => civilRegistryDistinctBookNumbers($pdo, $certificateType),
+        'book_page_preview' => civilRegistryBookPagePreview($pdo, $certificateType),
         'context_id'   => 'documents-' . $certificateType,
     ]);
 }
@@ -448,8 +449,23 @@ function renderPrintFillFieldInput(array $fillField, array $options = []): void
         $placeholder = printFillDefaultPlaceholder($fieldName, (string) ($fillField['label'] ?? ''));
     }
 
+    $bookPageHint = '';
     if (in_array($fieldName, ['book_number', 'page_number'], true) && ($entryCtx['registry_ui'] ?? '') === 'auto') {
         $placeholder = 'Assigned automatically if left blank';
+        $preview = $entryCtx['book_page_preview'] ?? null;
+        if (is_array($preview) && isset($preview['next'])) {
+            $placeholder = $fieldName === 'book_number'
+                ? 'Auto: Book ' . (int) $preview['next']['book'] . ' if left blank'
+                : 'Auto: Page ' . (int) $preview['next']['page'] . ' if left blank';
+            $lastSlot = $preview['last'] ?? null;
+            $bookPageHint = $fieldName === 'book_number'
+                ? (is_array($lastSlot)
+                    ? 'Latest saved: Book ' . (int) $lastSlot['book'] . ', page ' . (int) $lastSlot['page']
+                        . ' (' . (int) $lastSlot['count'] . ' of ' . CIVIL_REGISTRY_RECORDS_PER_PAGE . ' records on that page)'
+                    : 'No book or page used yet for this record type.')
+                : 'Next if left blank: Book ' . (int) $preview['next']['book'] . ', page ' . (int) $preview['next']['page']
+                    . ' (' . CIVIL_REGISTRY_RECORDS_PER_PAGE . ' records per page, ' . CIVIL_REGISTRY_PAGES_PER_BOOK . ' pages per book)';
+        }
     }
 
     if ($fieldName === 'registry_number' && !empty($entryCtx['registry_ui'])) {
@@ -496,6 +512,9 @@ function renderPrintFillFieldInput(array $fillField, array $options = []): void
         <option value="<?= htmlspecialchars($book) ?>"></option>
         <?php endforeach; ?>
     </datalist>
+        <?php if ($bookPageHint !== ''): ?>
+    <p class="mt-1 text-[11px] leading-snug text-slate-500" data-book-page-hint><?= htmlspecialchars($bookPageHint) ?></p>
+        <?php endif; ?>
         <?php
         return;
     }
@@ -604,6 +623,9 @@ function renderPrintFillFieldInput(array $fillField, array $options = []): void
            class="<?= htmlspecialchars($classes) ?>"
            autocomplete="off"
            spellcheck="false"<?= $inputName !== '' ? ' name="' . htmlspecialchars($inputName) . '"' : '' ?><?= cascadingLocationDataAttributes($fieldName) ?><?= $placeholder !== '' ? ' placeholder="' . htmlspecialchars($placeholder) . '"' : '' ?>>
+    <?php if ($bookPageHint !== ''): ?>
+    <p class="mt-1 text-[11px] leading-snug text-slate-500" data-book-page-hint><?= htmlspecialchars($bookPageHint) ?></p>
+    <?php endif; ?>
     <?php
 }
 
@@ -1106,6 +1128,7 @@ function renderRecordsEntryPrintFillSection(PDO $pdo, string $type, array $modal
     printFillEntryFormSetContext([
         'registry_ui'   => $hasExistingId ? 'locked' : 'auto',
         'book_options'  => civilRegistryDistinctBookNumbers($pdo, $type),
+        'book_page_preview' => $hasExistingId ? null : civilRegistryBookPagePreview($pdo, $type),
         'panel_active'  => $active,
     ]);
 

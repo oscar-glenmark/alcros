@@ -611,3 +611,29 @@ function civilRegistrySyncBookPageIntoPrintFill(array &$data): void
         $data['print_fill_data'] = $encoded;
     }
 }
+
+/**
+ * Read-only preview for the record form: latest used slot and the slot a blank book/page would get now.
+ * The actual numbers are assigned under lock when the record is saved.
+ *
+ * @return array{last: array{book:int,page:int,count:int}|null, next: array{book:int,page:int}}
+ */
+function civilRegistryBookPagePreview(PDO $pdo, string $recordType): array
+{
+    $last = in_array($recordType, ['birth', 'death', 'marriage'], true)
+        ? civilRegistryLastOccupiedSlot($pdo, $recordType)
+        : null;
+    if ($last === null) {
+        return ['last' => null, 'next' => ['book' => 1, 'page' => 1]];
+    }
+    [$book, $page, $count] = $last;
+    if ($count < CIVIL_REGISTRY_RECORDS_PER_PAGE) {
+        $next = ['book' => $book, 'page' => $page];
+    } elseif ($page + 1 > CIVIL_REGISTRY_PAGES_PER_BOOK) {
+        $next = ['book' => $book + 1, 'page' => 1];
+    } else {
+        $next = ['book' => $book, 'page' => $page + 1];
+    }
+
+    return ['last' => ['book' => $book, 'page' => $page, 'count' => $count], 'next' => $next];
+}

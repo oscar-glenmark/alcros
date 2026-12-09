@@ -137,7 +137,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 staffSessionLogin($staff, true);
 
                 if ($rememberMeChecked) {
-                    staffRememberMeIssue($pdo, $staff);
+                    try {
+                        staffRememberMeIssue($pdo, $staff);
+                    } catch (Throwable $rememberError) {
+                        // Sign in anyway (without Remember me) and record the real cause for admins.
+                        try {
+                            raiseSystemError(
+                                $pdo,
+                                'remember-me-failed',
+                                'system',
+                                'Remember me could not be saved',
+                                'Signing in with Remember me failed: ' . $rememberError->getMessage(),
+                                'acknowledge'
+                            );
+                        } catch (Throwable $ignored) {
+                        }
+                    }
                 } else {
                     staffRememberMeRevokeCurrent($pdo);
                 }

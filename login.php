@@ -66,16 +66,7 @@ $error = '';
 
 $submittedStaffId = '';
 
-$timeoutNotice = '';
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !$loggedInStaff && $loginSuccessModal === null) {
-    $timeoutReason = (string) ($_SESSION['staff_timeout_reason'] ?? '');
-    unset($_SESSION['staff_timeout_reason']);
-    if ($timeoutReason === 'idle') {
-        $timeoutNotice = 'You were signed out after ' . staffIdleTimeoutLabel() . ' of inactivity. Please sign in again.';
-    } elseif ($timeoutReason === 'absolute') {
-        $timeoutNotice = 'Your session reached the ' . (int) (STAFF_ABSOLUTE_TIMEOUT / 3600) . '-hour limit. Please sign in again.';
-    }
-}
+$rememberMeChecked = false;
 
 $resetSuccess = isset($_GET['reset']) && $_GET['reset'] === '1';
 
@@ -94,6 +85,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $submittedStaffId = strtoupper(trim($_POST['staff_id'] ?? ''));
 
     $password = $_POST['password'] ?? '';
+
+    $rememberMeChecked = !empty($_POST['remember_me']);
 
     $csrf = $_POST['csrf_token'] ?? '';
 
@@ -142,12 +135,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($staff && password_verify($password, (string) $staff['password_hash'])) {
 
                 staffSessionLogin($staff, true);
-                staffSessionStartClock();
-                unset($_SESSION['staff_timeout_reason']);
 
-                // Remember me was removed: clear any saved sign-in left from older versions.
-                staffRememberMeRevokeCurrent($pdo);
-                staffRememberMeRevokeAllSaved($pdo);
+                if ($rememberMeChecked) {
+                    staffRememberMeIssue($pdo, $staff);
+                } else {
+                    staffRememberMeRevokeCurrent($pdo);
+                }
 
                 $token = createStaffAuthToken($staff);
 
@@ -303,18 +296,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <?php endif; ?>
 
-                <?php if ($timeoutNotice !== '' && !$error && !$loginLocked): ?>
-
-                <div class="mb-6 px-4 py-3 rounded-xl bg-amber-50 border border-amber-100 text-amber-800 text-[11px] font-semibold text-left flex items-center gap-2" role="status">
-
-                    <i data-lucide="clock" class="w-3.5 h-3.5 flex-shrink-0"></i>
-
-                    <span><?= htmlspecialchars($timeoutNotice) ?></span>
-
-                </div>
-
-                <?php endif; ?>
-
 
 
                 <?php if ($loginSuccessModal): ?>
@@ -425,7 +406,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         </div>
 
-                        <div class="auth-portal-login-row auth-portal-login-row--end mt-4">
+                        <div class="auth-portal-login-row mt-4">
+
+                            <label class="auth-portal-remember">
+
+                                <input
+                                    type="checkbox"
+                                    name="remember_me"
+                                    value="1"
+                                    class="auth-portal-remember__input"
+                                    <?= $rememberMeChecked ? 'checked' : '' ?>
+                                >
+
+                                <span class="auth-portal-remember__label">Remember me</span>
+
+                            </label>
 
                             <a href="forgot_password.php" class="auth-portal-forgot-link">Forgot password?</a>
 

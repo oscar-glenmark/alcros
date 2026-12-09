@@ -1422,6 +1422,12 @@
             var valueEl = card.querySelector('.manage-stat-card__value');
             if (valueEl) valueEl.textContent = Number(stats[field]).toLocaleString();
         });
+        var deletedLink = document.querySelector('[data-recently-deleted-link]');
+        if (deletedLink && stats.recently_deleted !== undefined
+            && (!pollStatsDate || pollStatsDate === pageConfig.redirectDate)) {
+            var deletedCount = Number(stats.recently_deleted) || 0;
+            deletedLink.textContent = 'Recently deleted' + (deletedCount > 0 ? ' (' + deletedCount.toLocaleString() + ')' : '');
+        }
     }
 
     function updateOverviewCardHighlight(highlightKey) {
@@ -1470,7 +1476,10 @@
         if (viewBtn) viewBtn.setAttribute('data-appointment', JSON.stringify(merged));
     }
 
+    var pollStatsDate = '';
+
     function applyListUpdate(data) {
+        pollStatsDate = data.date || '';
         var appointments = data.appointments || [];
         if (window.AlcrosStaffLocks) {
             window.AlcrosStaffLocks.applyListLocks(appointments, 'id', 'data-appointment-row', 'data-appointment');

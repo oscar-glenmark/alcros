@@ -1116,6 +1116,11 @@
             var valueEl = card.querySelector('.manage-stat-card__value');
             if (valueEl) valueEl.textContent = Number(stats[field]).toLocaleString();
         });
+        var deletedLink = document.querySelector('[data-recently-deleted-link]');
+        if (deletedLink && stats.recently_deleted !== undefined) {
+            var deletedCount = Number(stats.recently_deleted) || 0;
+            deletedLink.textContent = 'Recently deleted' + (deletedCount > 0 ? ' (' + deletedCount.toLocaleString() + ')' : '');
+        }
     }
 
     function refreshOpenDetail(focus) {

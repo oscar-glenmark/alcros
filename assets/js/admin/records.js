@@ -46,12 +46,7 @@
         if (authToken) {
             form.append('alcros_auth', authToken);
         }
-        var options = { method: 'POST', body: form, credentials: 'same-origin' };
-        if (action === 'refresh_lock') {
-            // Heartbeat while the edit form stays open: not staff activity.
-            options.headers = { 'X-Alcros-Background': '1' };
-        }
-        return fetch(apiUrl, options)
+        return fetch(apiUrl, { method: 'POST', body: form, credentials: 'same-origin' })
             .then(function (res) {
                 return res.json().then(function (data) {
                     return { ok: res.ok, status: res.status, data: data };

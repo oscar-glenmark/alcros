@@ -101,8 +101,6 @@
             fetch(buildUrl(url, resolved), {
                 credentials: 'same-origin',
                 cache: 'no-store',
-                // Automatic refresh: the server does not count it as staff activity.
-                headers: { 'X-Alcros-Background': '1' },
                 signal: controller ? controller.signal : undefined
             })
                 .then(function (r) {

@@ -77,9 +77,6 @@ function bootstrapSecurity(): void
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
-        // Keep session data longer than the 30-minute staff idle timeout (PHP's default is 24
-        // minutes), so the timeout in auth.php decides when staff are signed out.
-        @ini_set('session.gc_maxlifetime', '3600');
         session_start();
     }
 

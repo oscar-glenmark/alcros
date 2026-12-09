@@ -34,8 +34,7 @@
         return fetch(buildAnnouncementUrl(), {
             method: 'POST',
             body: body,
-            credentials: 'same-origin',
-            headers: { 'X-Alcros-Background': '1' }
+            credentials: 'same-origin'
         }).then(function (response) {
             return response.json();
         });

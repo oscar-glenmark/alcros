@@ -5043,6 +5043,11 @@ function manageRequestManageAwaitingAllDates(array $filters): bool
 
 function manageRequestListUsesVisitDate(array $filters): bool
 {
+    // A search looks across all dates (pending requests have no pickup date yet).
+    if (trim((string) ($filters['q'] ?? '')) !== '') {
+        return false;
+    }
+
     if (!manageRequestManageAwaitingAllDates($filters)) {
         return true;
     }
@@ -5804,8 +5809,8 @@ function appointmentViewData(array $row, ?PDO $pdo = null): array
     ];
 
     $pendingFollowUp = null;
+    require_once __DIR__ . '/appointment_follow_up.php';
     if ($pdo !== null && appointmentAllowsFollowUp($row)) {
-        require_once __DIR__ . '/appointment_follow_up.php';
         ensureAppointmentFollowUpsTable($pdo);
         $view['can_schedule_follow_up'] = $statusKey === 'completed';
         $pendingFollowUp = fetchPendingFollowUpByAppointmentId($pdo, (int) ($row['id'] ?? 0));

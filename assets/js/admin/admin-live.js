@@ -42,8 +42,7 @@
         refresh: function () {
             fetch(AlcrosPoll.buildUrl('api/admin_live.php', pollParams()), {
                 credentials: 'same-origin',
-                cache: 'no-store',
-                headers: { 'X-Alcros-Background': '1' }
+                cache: 'no-store'
             })
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (data) {

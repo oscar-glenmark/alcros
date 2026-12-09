@@ -285,7 +285,7 @@ $statCards = [
 ];
 
 $filterLabels = [
-    'all'              => 'Pending Queue',
+    'all'              => 'Pending Request',
     'pending'          => 'Pending',
     'rejected'         => 'Rejected',
     'ready'            => 'Ready for Pickup',
@@ -294,7 +294,7 @@ $filterLabels = [
     'all_requests'     => 'All Requests',
     'recently_deleted' => 'Recently Deleted',
 ];
-$currentFilterLabel = $filterLabels[$filterStatus] ?? 'Pending Queue';
+$currentFilterLabel = $filterLabels[$filterStatus] ?? 'Pending Request';
 $resultCount = count($requests);
 $showSidePanel = !in_array($filterStatus, ['ready', 'no_show', 'recently_deleted'], true);
 $isRecentlyDeletedView = $filterStatus === 'recently_deleted';
@@ -438,7 +438,7 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
                             <?= number_format($resultCount) ?> request<?= $resultCount === 1 ? '' : 's' ?>
                             <?= $search !== '' ? ' · matching “' . htmlspecialchars($search) . '”' : '' ?>
                             <?php if (!$isRecentlyDeletedView): ?>
-                            · <a href="<?= htmlspecialchars(buildAuthUrl('manage_request.php', ['status' => 'recently_deleted'])) ?>" class="manage-bulk-meta-link">Recently deleted<?= $requestStats['recently_deleted'] > 0 ? ' (' . number_format($requestStats['recently_deleted']) . ')' : '' ?></a>
+                            · <a href="<?= htmlspecialchars(buildAuthUrl('manage_request.php', ['status' => 'recently_deleted'])) ?>" class="manage-bulk-meta-link" data-recently-deleted-link>Recently deleted<?= $requestStats['recently_deleted'] > 0 ? ' (' . number_format($requestStats['recently_deleted']) . ')' : '' ?></a>
                             <?php else: ?>
                             · <a href="<?= htmlspecialchars(buildAuthUrl('manage_request.php', ['status' => 'all_requests'])) ?>" class="manage-bulk-meta-link">Back to all requests</a>
                             <?php endif; ?>

@@ -248,6 +248,7 @@ function adminCoreScripts(): string
         'core/stop-propagation.js',
         'core/poll.js',
         'core/poll-config.js',
+        'core/session-timeout.js',
         'admin/admin-live.js',
         'admin/notifications.js',
         'core/desktop-notify.js',

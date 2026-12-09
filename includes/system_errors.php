@@ -34,6 +34,18 @@ function systemErrorsMaintenanceUrl(): string
     return buildAuthUrl('system_settings.php', ['tab' => 'admin-tools', 'admin_sub' => 'maintenance']);
 }
 
+/**
+ * Saved links must not carry a sign-in token: it expires with the session (and made the
+ * link too long for the column). The portal adds the current token when the link is opened.
+ */
+function systemErrorStoredHref(string $href): string
+{
+    $clean = preg_replace('/([?&])alcros_auth=[^&#]*(&)?/', '$1', $href);
+    $clean = rtrim((string) $clean, '?&');
+
+    return mb_substr($clean, 0, 255);
+}
+
 /** Open or reopen an active system error when a condition is currently detected. */
 function raiseSystemError(
     PDO $pdo,
@@ -64,7 +76,7 @@ function raiseSystemError(
         $title,
         mb_substr($reason, 0, 500),
         $fixAction,
-        $href ?? systemErrorsMaintenanceUrl(),
+        systemErrorStoredHref($href ?? systemErrorsMaintenanceUrl()),
     ]);
 }
 
@@ -712,7 +724,7 @@ function systemErrorsAsNotifications(PDO $pdo): array
             'message'    => $row['reason'],
             'detail'     => strtoupper((string) $row['category']),
             'created_at' => $row['updated_at'] ?: $row['created_at'],
-            'href'       => $row['href'] ?: systemErrorsMaintenanceUrl(),
+            'href'       => systemErrorStoredHref((string) ($row['href'] ?: systemErrorsMaintenanceUrl())),
             'error_key'  => $row['error_key'],
             'fix_action' => $row['fix_action'],
         ];

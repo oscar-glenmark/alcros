@@ -794,7 +794,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                             <p><strong>Forgot password:</strong> Use the link on the login page. A 6-digit code is sent to your registered Gmail with 2-Step Verification confirmed.</p>
                             <p><strong>Recovery Gmail:</strong> Must be @gmail.com with Google 2-Step Verification already enabled before password reset works.</p>
                             <p><strong>Staff IDs:</strong> Alphanumeric characters and hyphens only (e.g. ALORAN-001).</p>
-                            <p><strong>Session:</strong> Login tokens expire after 7 days of inactivity.</p>
+                            <p><strong>Session:</strong> You are signed out after <?= htmlspecialchars(staffIdleTimeoutLabel()) ?> of inactivity (with a warning <?= (int) (STAFF_IDLE_WARNING / 60) ?> minutes before) and after <?= (int) (STAFF_ABSOLUTE_TIMEOUT / 3600) ?> hours even when active.</p>
                         </div>
 
                         <form method="POST" class="space-y-4 max-w-lg">

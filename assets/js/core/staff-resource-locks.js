@@ -100,6 +100,10 @@
         if (csrf) {
             headers['X-CSRF-Token'] = csrf;
         }
+        if (action === 'refresh') {
+            // Heartbeat while a record stays open: not staff activity.
+            headers['X-Alcros-Background'] = '1';
+        }
         return fetch(url, {
             method: 'POST',
             body: form,
@@ -698,7 +702,7 @@
         return fetch(window.AlcrosPoll.buildUrl(locksApiPath(), params), {
             credentials: 'same-origin',
             cache: 'no-store',
-            headers: { 'Accept': 'application/json' }
+            headers: { 'Accept': 'application/json', 'X-Alcros-Background': '1' }
         })
             .then(function (res) { return res.ok ? res.json() : null; })
             .then(function (data) {

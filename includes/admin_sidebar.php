@@ -231,6 +231,9 @@ if ($staffSyncToken !== null && $staffSyncToken !== '') {
         'staffAuthToken' => $staffSyncToken,
         'staffId'        => staffId(),
         'sessionStaffId' => (string) (getStaffFromSession()['staff_id'] ?? ''),
+        'sessionIdleSeconds' => STAFF_IDLE_TIMEOUT,
+        'sessionWarnSeconds' => STAFF_IDLE_WARNING,
+        'sessionRemaining'   => staffSecondsUntilTimeout(),
     ], 'alcros-staff-auth-sync');
 }
 echo scriptTag('core/page-config.js');

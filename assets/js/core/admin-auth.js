@@ -139,14 +139,9 @@
     }
 
     function resolveCanonicalToken() {
-        var fromUrl = saveTokenFromUrl();
-        if (fromUrl) {
-            return fromUrl;
-        }
-        var existing = getToken();
-        if (existing) {
-            return existing;
-        }
+        saveTokenFromUrl();
+        // Tokens expire with the idle timeout: take this page's fresh token when it is
+        // for the same account (a different account's tab token is kept as it is).
         return mergeServerSyncIntoStorage(readServerSync());
     }
 

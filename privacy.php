@@ -2,7 +2,7 @@
 /**
  * ALCROS - Privacy & Safety Policy
  */
-session_start();
+// helpers.php starts the session with the secure cookie settings (HttpOnly, Secure, SameSite).
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/scripts.php';
 

@@ -2,6 +2,28 @@
 require_once __DIR__ . '/security.php';
 bootstrapSecurity();
 
+/** Staff are signed out after this many seconds with no real activity. */
+const STAFF_IDLE_TIMEOUT = 1800;
+/** Staff are signed out this many seconds after signing in, even when active. */
+const STAFF_ABSOLUTE_TIMEOUT = 43200;
+/** The portal warns this many seconds before an idle sign-out. */
+const STAFF_IDLE_WARNING = 120;
+
+staffSessionEnforceTimeouts();
+
+/** The idle timeout in words, e.g. "5 hours" or "30 minutes". */
+function staffIdleTimeoutLabel(): string
+{
+    if (STAFF_IDLE_TIMEOUT % 3600 === 0) {
+        $hours = intdiv(STAFF_IDLE_TIMEOUT, 3600);
+
+        return $hours . ($hours === 1 ? ' hour' : ' hours');
+    }
+    $minutes = intdiv(STAFF_IDLE_TIMEOUT, 60);
+
+    return $minutes . ($minutes === 1 ? ' minute' : ' minutes');
+}
+
 function staffTokenSecret(): string
 {
     return authSecretKey();
@@ -13,17 +35,135 @@ function authTokenFromRequest(): ?string
     return is_string($token) && $token !== '' ? $token : null;
 }
 
-function createStaffAuthToken(array $staff): string
+/**
+ * Automatic requests (live polling, lock heartbeats) send X-Alcros-Background: 1.
+ * They keep data fresh but must not count as staff activity.
+ */
+function alcrosRequestIsBackground(): bool
 {
+    return (string) ($_SERVER['HTTP_X_ALCROS_BACKGROUND'] ?? '') === '1';
+}
+
+/**
+ * @param int|null $exp    Idle expiry (defaults to now + idle timeout).
+ * @param int|null $authAt When this sign-in started (for the absolute limit).
+ */
+function createStaffAuthToken(array $staff, ?int $exp = null, ?int $authAt = null): string
+{
+    $now = time();
+    $authAt = $authAt ?? (int) ($staff['auth_at'] ?? 0);
+    if ($authAt <= 0) {
+        $authAt = $now;
+    }
+    $exp = $exp ?? ($now + STAFF_IDLE_TIMEOUT);
+    $exp = min($exp, $authAt + STAFF_ABSOLUTE_TIMEOUT);
+
     $payload = [
         'staff_id' => (string) $staff['staff_id'],
         'name'     => personNameFromRow($staff),
         'role'     => (string) ($staff['role'] ?: 'Staff'),
-        'exp'      => time() + 86400 * 7,
+        'iat'      => $now,
+        'auth_at'  => $authAt,
+        'exp'      => $exp,
     ];
     $b64 = rtrim(strtr(base64_encode(json_encode($payload, JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
     $sig = hash_hmac('sha256', $b64, staffTokenSecret());
     return $b64 . '.' . $sig;
+}
+
+/** Record a fresh sign-in: starts the idle and absolute clocks. */
+function staffSessionStartClock(?int $authAt = null, ?int $lastActivity = null): void
+{
+    $now = time();
+    $_SESSION['staff_auth_at'] = $authAt ?? $now;
+    $_SESSION['staff_last_activity'] = $lastActivity ?? $now;
+    unset($_SESSION['staff_timed_out_at'], $_SESSION['staff_timed_out_id']);
+}
+
+/** Sign the staff member out of this session because of inactivity or the daily limit. */
+function staffSessionEndForTimeout(string $reason): void
+{
+    $staffId = (string) ($_SESSION['staff_id'] ?? '');
+    foreach (['staff_id', 'staff_name', 'staff_role', 'staff_hydrated_at', 'staff_remember_me', 'staff_last_activity', 'staff_auth_at'] as $key) {
+        unset($_SESSION[$key]);
+    }
+    $_SESSION['staff_timed_out_at'] = time();
+    $_SESSION['staff_timed_out_id'] = $staffId;
+    $_SESSION['staff_timeout_reason'] = $reason;
+    if (!headers_sent()) {
+        session_regenerate_id(true);
+    }
+}
+
+/**
+ * Runs once per request (when auth.php loads): signs out a staff session that has been
+ * idle too long or open past the daily limit, otherwise records real activity.
+ */
+function staffSessionEnforceTimeouts(): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+
+    if (session_status() !== PHP_SESSION_ACTIVE || empty($_SESSION['staff_id'])) {
+        return;
+    }
+
+    $now = time();
+    $lastActivity = (int) ($_SESSION['staff_last_activity'] ?? 0);
+    $authAt = (int) ($_SESSION['staff_auth_at'] ?? 0);
+    if ($lastActivity <= 0) {
+        $lastActivity = $now;
+    }
+    if ($authAt <= 0) {
+        $authAt = $now;
+    }
+
+    if ($now - $authAt > STAFF_ABSOLUTE_TIMEOUT) {
+        staffSessionEndForTimeout('absolute');
+
+        return;
+    }
+    if ($now - $lastActivity > STAFF_IDLE_TIMEOUT) {
+        staffSessionEndForTimeout('idle');
+
+        return;
+    }
+
+    $_SESSION['staff_auth_at'] = $authAt;
+    if (!isset($_SESSION['staff_last_activity'])) {
+        $_SESSION['staff_last_activity'] = $lastActivity;
+    }
+
+    if (alcrosRequestIsBackground()) {
+        return;
+    }
+
+    // A second account open in another tab of this browser must not keep this session alive.
+    $token = authTokenFromRequest();
+    if ($token !== null) {
+        $claims = validateStaffAuthToken($token);
+        if ($claims !== null && (string) $claims['staff_id'] !== (string) $_SESSION['staff_id']) {
+            return;
+        }
+    }
+
+    $_SESSION['staff_last_activity'] = $now;
+}
+
+/** Seconds left before this session's staff member is signed out (0 when not signed in). */
+function staffSessionSecondsRemaining(): int
+{
+    if (empty($_SESSION['staff_id'])) {
+        return 0;
+    }
+    $now = time();
+    $lastActivity = (int) ($_SESSION['staff_last_activity'] ?? $now);
+    $authAt = (int) ($_SESSION['staff_auth_at'] ?? $now);
+
+    return max(0, min($lastActivity + STAFF_IDLE_TIMEOUT, $authAt + STAFF_ABSOLUTE_TIMEOUT) - $now);
 }
 
 function validateStaffAuthToken(string $token): ?array
@@ -48,6 +188,20 @@ function validateStaffAuthToken(string $token): ?array
         return null;
     }
 
+    // Tokens from before the session timeout was added carry no issue time: refuse them.
+    $issuedAt = (int) ($data['iat'] ?? 0);
+    $authAt = (int) ($data['auth_at'] ?? 0);
+    if ($issuedAt <= 0 || $authAt <= 0 || $authAt + STAFF_ABSOLUTE_TIMEOUT < time()) {
+        return null;
+    }
+
+    // After a timeout sign-out, older tokens for that account cannot sign it back in.
+    $timedOutAt = (int) ($_SESSION['staff_timed_out_at'] ?? 0);
+    if ($timedOutAt > 0 && $issuedAt <= $timedOutAt
+        && (string) ($_SESSION['staff_timed_out_id'] ?? '') === (string) $data['staff_id']) {
+        return null;
+    }
+
     return $data;
 }
 
@@ -59,6 +213,20 @@ function staffSessionLogin(array $staff, bool $regenerate = false): void
     if ($regenerate) {
         session_regenerate_id(true);
     }
+}
+
+/** Seconds before the staff member using this request is signed out (0 when signed out). */
+function staffSecondsUntilTimeout(): int
+{
+    $staff = getAuthenticatedStaff(true);
+    if ($staff === null) {
+        return 0;
+    }
+    if (isset($staff['token_exp'])) {
+        return max(0, (int) $staff['token_exp'] - time());
+    }
+
+    return staffSessionSecondsRemaining();
 }
 
 function staffSessionLogout(): void
@@ -139,27 +307,21 @@ function staffRememberMeRawFromCookie(): string
     return is_string($raw) && preg_match('/^[A-Za-z0-9_-]{43}$/', $raw) ? $raw : '';
 }
 
-function staffRememberMeIssue(PDO $pdo, array $staff): void
+/**
+ * Remember me was removed: staff sign in each day and the idle timeout always applies.
+ * The helpers below only clear cookies and saved tokens left from older versions.
+ */
+function staffRememberMeRevokeAllSaved(PDO $pdo): void
 {
-    ensureStaffRememberColumns($pdo);
-    staffRememberMePurgeExpired($pdo);
-
-    $staffId = (string) ($staff['staff_id'] ?? '');
-    if ($staffId === '') {
-        return;
+    try {
+        ensureStaffRememberColumns($pdo);
+        $pdo->exec(
+            'UPDATE staff SET remember_token_hash = NULL, remember_token_expires_at = NULL
+             WHERE remember_token_hash IS NOT NULL'
+        );
+    } catch (Throwable) {
+        // Non-fatal when remember-me columns are not migrated yet.
     }
-
-    $raw = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-    $hash = hash('sha256', $raw);
-    $expiresAt = date('Y-m-d H:i:s', time() + (STAFF_REMEMBER_DAYS * 86400));
-
-    $pdo->prepare(
-        'UPDATE staff SET remember_token_hash = ?, remember_token_expires_at = ? WHERE staff_id = ?'
-    )->execute([$hash, $expiresAt, $staffId]);
-
-    $params = staffRememberCookieParams();
-    setcookie(STAFF_REMEMBER_COOKIE, $raw, $params);
-    $_COOKIE[STAFF_REMEMBER_COOKIE] = $raw;
 }
 
 function staffRememberMePurgeExpired(PDO $pdo): void
@@ -225,56 +387,6 @@ function staffRememberMeRevokeAllForStaff(PDO $pdo, string $staffId): void
     )->execute([$staffId]);
 }
 
-function staffRememberMeTryRestore(): bool
-{
-    if (getStaffFromSession() !== null) {
-        return false;
-    }
-
-    $raw = staffRememberMeRawFromCookie();
-    if ($raw === '') {
-        return false;
-    }
-
-    try {
-        if (!function_exists('getDB')) {
-            require_once __DIR__ . '/../config/database.php';
-        }
-        $pdo = getDB();
-        ensureStaffRememberColumns($pdo);
-        staffRememberMePurgeExpired($pdo);
-
-        $hash = hash('sha256', $raw);
-        $stmt = $pdo->prepare(
-            'SELECT staff_id, first_name, middle_name, last_name, role
-             FROM staff
-             WHERE remember_token_hash = ? AND remember_token_expires_at > NOW()
-             LIMIT 1'
-        );
-        $stmt->execute([$hash]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$row) {
-            staffRememberMeRevokeRaw($pdo, $raw);
-
-            return false;
-        }
-
-        staffSessionLogin([
-            'staff_id'    => (string) $row['staff_id'],
-            'first_name'  => (string) ($row['first_name'] ?? ''),
-            'middle_name' => $row['middle_name'] ?? null,
-            'last_name'   => (string) ($row['last_name'] ?? ''),
-            'role'        => (string) ($row['role'] ?? 'Staff'),
-        ], true);
-        $_SESSION['staff_hydrated_at'] = time();
-        $_SESSION['staff_remember_me'] = 1;
-
-        return true;
-    } catch (Throwable $e) {
-        return false;
-    }
-}
-
 function getStaffFromSession(): ?array
 {
     if (empty($_SESSION['staff_id'])) {
@@ -327,9 +439,11 @@ function getAuthenticatedStaff(bool $lightweight = false): ?array
         // Two accounts in one browser: this request's tab token (alcros_auth) identifies the user
         // for this page/API call without overwriting the shared PHP session cookie.
         $tokenTabStaff = hydrateStaffFromDatabase([
-            'staff_id' => (string) $fromToken['staff_id'],
-            'name'     => (string) ($fromToken['name'] ?? 'User'),
-            'role'     => (string) ($fromToken['role'] ?? 'Staff'),
+            'staff_id'  => (string) $fromToken['staff_id'],
+            'name'      => (string) ($fromToken['name'] ?? 'User'),
+            'role'      => (string) ($fromToken['role'] ?? 'Staff'),
+            'auth_at'   => (int) $fromToken['auth_at'],
+            'token_exp' => (int) $fromToken['exp'],
         ]);
         if ($tokenTabStaff === null) {
             $fromToken = null;
@@ -362,9 +476,11 @@ function getAuthenticatedStaff(bool $lightweight = false): ?array
 
         if ($fromToken) {
             $lightweightStaff = [
-                'staff_id' => (string) $fromToken['staff_id'],
-                'name'     => (string) ($fromToken['name'] ?? 'User'),
-                'role'     => (string) ($fromToken['role'] ?? 'Staff'),
+                'staff_id'  => (string) $fromToken['staff_id'],
+                'name'      => (string) ($fromToken['name'] ?? 'User'),
+                'role'      => (string) ($fromToken['role'] ?? 'Staff'),
+                'auth_at'   => (int) $fromToken['auth_at'],
+                'token_exp' => (int) $fromToken['exp'],
             ];
 
             return $lightweightStaff;
@@ -391,16 +507,20 @@ function getAuthenticatedStaff(bool $lightweight = false): ?array
         if ($staff) {
             staffSessionLogin($staff);
             $_SESSION['staff_hydrated_at'] = time();
+            // Carry the token's clocks into the session: an automatic request does not
+            // count as activity, so it keeps the last activity the token was issued for.
+            staffSessionStartClock(
+                (int) $fromToken['auth_at'],
+                alcrosRequestIsBackground()
+                    ? max(0, (int) $fromToken['exp'] - STAFF_IDLE_TIMEOUT)
+                    : time()
+            );
 
             return $staff;
         }
     }
 
     $sessionStaff = getStaffFromSession();
-    if (!$sessionStaff) {
-        staffRememberMeTryRestore();
-        $sessionStaff = getStaffFromSession();
-    }
     if (!$sessionStaff) {
         $staff = null;
 
@@ -448,7 +568,19 @@ function staffAuthToken(): ?string
         return null;
     }
 
-    return createStaffAuthToken($tokenStaff);
+    if (isset($tokenStaff['token_exp'])) {
+        // Signed in through this tab's token: real activity renews it, automatic requests do not.
+        $exp = alcrosRequestIsBackground() ? (int) $tokenStaff['token_exp'] : time() + STAFF_IDLE_TIMEOUT;
+
+        return createStaffAuthToken($tokenStaff, $exp, (int) ($tokenStaff['auth_at'] ?? 0));
+    }
+
+    // Signed in through the session: the token lasts as long as the session's idle window.
+    $now = time();
+    $lastActivity = (int) ($_SESSION['staff_last_activity'] ?? $now);
+    $authAt = (int) ($_SESSION['staff_auth_at'] ?? $now);
+
+    return createStaffAuthToken($tokenStaff, $lastActivity + STAFF_IDLE_TIMEOUT, $authAt);
 }
 
 function authFormField(): string

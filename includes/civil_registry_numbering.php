@@ -637,3 +637,42 @@ function civilRegistryBookPagePreview(PDO $pdo, string $recordType): array
 
     return ['last' => ['book' => $book, 'page' => $page, 'count' => $count], 'next' => $next];
 }
+
+/**
+ * Read-only preview for the record form: latest saved registry number and the one a new record
+ * with an event in the current year would get now. The real number is assigned under lock on save.
+ *
+ * @return array{last: string|null, next: string, year: int, uses_year: bool}
+ */
+function civilRegistryRegistryNumberPreview(PDO $pdo, string $recordType): array
+{
+    $year = (int) date('Y');
+    if (!in_array($recordType, ['birth', 'death', 'marriage'], true)) {
+        return ['last' => null, 'next' => '', 'year' => $year, 'uses_year' => false];
+    }
+
+    $format = civilRegistryInferNumberFormat($pdo, $recordType);
+    $byYear = civilRegistryMaxSequencesByYear($pdo, $recordType, $format);
+    $usesYear = !empty($format['uses_year_prefix']);
+
+    $last = null;
+    if ($usesYear) {
+        if (isset($byYear[$year])) {
+            $last = civilRegistryFormatSequenceNumber($format, $year, $byYear[$year]);
+        } else {
+            $years = array_filter(array_keys($byYear), static fn ($y) => $y > 0);
+            if ($years !== []) {
+                $latestYear = max($years);
+                $last = civilRegistryFormatSequenceNumber($format, $latestYear, $byYear[$latestYear]);
+            }
+        }
+        $next = civilRegistryFormatSequenceNumber($format, $year, ($byYear[$year] ?? 0) + 1);
+    } else {
+        if (isset($byYear[0])) {
+            $last = civilRegistryFormatSequenceNumber($format, 0, $byYear[0]);
+        }
+        $next = civilRegistryFormatSequenceNumber($format, 0, ($byYear[0] ?? 0) + 1);
+    }
+
+    return ['last' => $last, 'next' => $next, 'year' => $year, 'uses_year' => $usesYear];
+}

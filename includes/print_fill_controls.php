@@ -22,6 +22,7 @@ function printFillSetDocumentWorkspaceContext(PDO $pdo, string $certificateType)
         'registry_ui'  => 'auto',
         'book_options' => civilRegistryDistinctBookNumbers($pdo, $certificateType),
         'book_page_preview' => civilRegistryBookPagePreview($pdo, $certificateType),
+        'registry_preview'  => civilRegistryRegistryNumberPreview($pdo, $certificateType),
         'context_id'   => 'documents-' . $certificateType,
     ]);
 }
@@ -471,9 +472,21 @@ function renderPrintFillFieldInput(array $fillField, array $options = []): void
     if ($fieldName === 'registry_number' && !empty($entryCtx['registry_ui'])) {
         $isAuto = ($entryCtx['registry_ui'] ?? '') === 'auto';
         $roClass = trim($classes . ' bg-slate-50 text-slate-600 cursor-not-allowed');
+        $registryHint = '';
         if ($isAuto) {
             $placeholder = 'Assigned automatically when you save';
             $value = '';
+            $regPreview = $entryCtx['registry_preview'] ?? null;
+            if (is_array($regPreview) && ($regPreview['next'] ?? '') !== '') {
+                $placeholder = 'Auto: ' . $regPreview['next'] . ' when you save';
+                $registryHint = ($regPreview['last'] !== null
+                        ? 'Latest saved: ' . $regPreview['last']
+                        : 'No registry number used yet for this record type')
+                    . '. Next: ' . $regPreview['next']
+                    . (!empty($regPreview['uses_year'])
+                        ? ' (for a ' . (int) $regPreview['year'] . ' event; other years follow their own count)'
+                        : '');
+            }
         } else {
             $placeholder = 'Registry number (locked on edit)';
         }
@@ -487,6 +500,9 @@ function renderPrintFillFieldInput(array $fillField, array $options = []): void
            readonly
            tabindex="-1"
            aria-readonly="true"<?= $inputName !== '' ? ' name="' . htmlspecialchars($inputName) . '"' : '' ?><?= $placeholder !== '' ? ' placeholder="' . htmlspecialchars($placeholder) . '"' : '' ?><?= $disabledAttr ?>>
+        <?php if ($registryHint !== ''): ?>
+    <p class="mt-1 text-[11px] leading-snug text-slate-500" data-registry-hint><?= htmlspecialchars($registryHint) ?></p>
+        <?php endif; ?>
         <?php
         return;
     }
@@ -1129,6 +1145,7 @@ function renderRecordsEntryPrintFillSection(PDO $pdo, string $type, array $modal
         'registry_ui'   => $hasExistingId ? 'locked' : 'auto',
         'book_options'  => civilRegistryDistinctBookNumbers($pdo, $type),
         'book_page_preview' => $hasExistingId ? null : civilRegistryBookPagePreview($pdo, $type),
+        'registry_preview'  => $hasExistingId ? null : civilRegistryRegistryNumberPreview($pdo, $type),
         'panel_active'  => $active,
     ]);
 

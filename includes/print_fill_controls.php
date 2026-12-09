@@ -482,10 +482,7 @@ function renderPrintFillFieldInput(array $fillField, array $options = []): void
                 $registryHint = ($regPreview['last'] !== null
                         ? 'Latest saved: ' . $regPreview['last']
                         : 'No registry number used yet for this record type')
-                    . '. Next: ' . $regPreview['next']
-                    . (!empty($regPreview['uses_year'])
-                        ? ' (for a ' . (int) $regPreview['year'] . ' event; other years follow their own count)'
-                        : '');
+                    . '. Next: ' . $regPreview['next'];
             }
         } else {
             $placeholder = 'Registry number (locked on edit)';
@@ -971,6 +968,20 @@ function groupPrintFillFieldsForEntryForm(string $certificateType, array $fields
             $grouped[$bucket] = [];
         }
         $grouped[$bucket][] = $field;
+    }
+
+    // Registry office: Province | City/Municipality, then Registry | Book, then Page (form only; print layout unchanged).
+    $officeOrder = array_flip(['province', 'city_municipality', 'registry_number', 'book_number', 'page_number']);
+    foreach ($grouped as $bucket => $bucketFields) {
+        if (!str_ends_with((string) $bucket, ':office')) {
+            continue;
+        }
+        $indexed = [];
+        foreach ($bucketFields as $i => $f) {
+            $indexed[] = [$officeOrder[(string) ($f['field_name'] ?? '')] ?? 100, $i, $f];
+        }
+        usort($indexed, static fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        $grouped[$bucket] = array_map(static fn ($x) => $x[2], $indexed);
     }
 
     return $grouped;

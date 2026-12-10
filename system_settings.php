@@ -794,7 +794,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                             <p><strong>Forgot password:</strong> Use the link on the login page. A 6-digit code is sent to your registered Gmail with 2-Step Verification confirmed.</p>
                             <p><strong>Recovery Gmail:</strong> Must be @gmail.com with Google 2-Step Verification already enabled before password reset works.</p>
                             <p><strong>Staff IDs:</strong> Alphanumeric characters and hyphens only (e.g. ALORAN-001).</p>
-                            <p><strong>Session:</strong> Login tokens expire after 7 days of inactivity.</p>
+                            <p><strong>Session:</strong> Signed out after 30 days without opening a page. With Remember me, sign-in lasts 30 days and renews while you use the system; without it, the session ends when the browser is closed.</p>
                         </div>
 
                         <form method="POST" class="space-y-4 max-w-lg">

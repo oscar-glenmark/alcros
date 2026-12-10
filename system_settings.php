@@ -789,13 +789,43 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                         <h2 class="text-lg font-bold text-slate-900 mb-1">Security & Credentials</h2>
                         <p class="text-xs text-slate-500 mb-6">Change your password and review account security policies.</p>
 
-                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-600 mb-8 space-y-1">
-                            <p><strong>Password policy:</strong> Minimum <?= passwordMinLength() ?> characters with uppercase, lowercase, and a number.</p>
-                            <p><strong>Forgot password:</strong> Use the link on the login page. A 6-digit code is sent to your registered Gmail with 2-Step Verification confirmed.</p>
-                            <p><strong>Recovery Gmail:</strong> Must be @gmail.com with Google 2-Step Verification already enabled before password reset works.</p>
-                            <p><strong>Staff IDs:</strong> Alphanumeric characters and hyphens only (e.g. ALORAN-001).</p>
-                            <p><strong>Session:</strong> Signed out after 30 days without opening a page. With Remember me, sign-in lasts 30 days and renews while you use the system; without it, the session ends when the browser is closed.</p>
+                        <?php
+                        $securityPolicies = [
+                            ['icon' => 'lock-keyhole', 'tone' => 'bg-blue-50 text-blue-600', 'title' => 'Password policy',
+                             'text' => 'At least ' . passwordMinLength() . ' characters with an uppercase letter, a lowercase letter, and a number.'],
+                            ['icon' => 'key-round', 'tone' => 'bg-amber-50 text-amber-600', 'title' => 'Forgot password',
+                             'text' => 'Use the link on the login page. A 6-digit code is sent to your registered Gmail.'],
+                            ['icon' => 'mail-check', 'tone' => 'bg-emerald-50 text-emerald-600', 'title' => 'Recovery Gmail',
+                             'text' => 'Must be an @gmail.com address with Google 2-Step Verification turned on.'],
+                            ['icon' => 'id-card', 'tone' => 'bg-violet-50 text-violet-600', 'title' => 'Staff IDs',
+                             'text' => 'Letters, numbers, and hyphens only (e.g. ALORAN-001).'],
+                            ['icon' => 'timer', 'tone' => 'bg-rose-50 text-rose-600', 'title' => 'Session',
+                             'text' => 'Signed out after 30 days without opening a page. Remember me keeps you signed in for 30 days and renews while you use the system; without it, closing the browser signs you out.',
+                             'wide' => true],
+                        ];
+                        ?>
+                        <div class="mb-8">
+                            <h3 class="flex items-center gap-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3">
+                                <i data-lucide="shield-check" class="w-4 h-4 text-slate-400"></i> Account security policies
+                            </h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <?php foreach ($securityPolicies as $policy): ?>
+                                <div class="flex items-start gap-3 bg-white border border-slate-200 rounded-xl p-4<?= !empty($policy['wide']) ? ' sm:col-span-2' : '' ?>">
+                                    <span class="flex items-center justify-center w-9 h-9 rounded-lg shrink-0 <?= $policy['tone'] ?>">
+                                        <i data-lucide="<?= htmlspecialchars($policy['icon']) ?>" class="w-4 h-4"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold text-slate-800"><?= htmlspecialchars($policy['title']) ?></p>
+                                        <p class="text-xs leading-relaxed text-slate-500 mt-0.5"><?= htmlspecialchars($policy['text']) ?></p>
+                                    </div>
+                                </div>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
+
+                        <h3 class="flex items-center gap-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3">
+                            <i data-lucide="key" class="w-4 h-4 text-slate-400"></i> Change password
+                        </h3>
 
                         <form method="POST" class="space-y-4 max-w-lg">
                             <?= authFormField() ?>

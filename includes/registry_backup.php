@@ -106,6 +106,61 @@ function alcrosRegistryBackupRetentionCount(): int
     return max(3, min(90, (int) getSetting('registry_backup_retention_count', '14')));
 }
 
+const ALCROS_REGISTRY_BACKUP_PASSWORD_MIN = 12;
+
+/** Password for AES-256 zip encryption. Empty = zips are not encrypted. Not part of the backup itself. */
+function alcrosRegistryBackupPassword(): string
+{
+    return (string) getSetting('registry_backup_zip_password', '');
+}
+
+function alcrosRegistryBackupEncryptionEnabled(): bool
+{
+    return alcrosRegistryBackupPassword() !== '';
+}
+
+function alcrosRegistryBackupEncryptionSupported(): bool
+{
+    if (!class_exists(ZipArchive::class) || !defined('ZipArchive::EM_AES_256')) {
+        return false;
+    }
+    if (method_exists(ZipArchive::class, 'isEncryptionMethodSupported')) {
+        return ZipArchive::isEncryptionMethodSupported(ZipArchive::EM_AES_256, true);
+    }
+
+    return true;
+}
+
+/** Encrypts every file entry of an open zip with AES-256 (applied when the zip is closed). */
+function alcrosZipEncryptAll(ZipArchive $zip, string $password): void
+{
+    if (!alcrosRegistryBackupEncryptionSupported()) {
+        throw new RuntimeException('This server\'s PHP zip extension cannot encrypt backups (AES-256). Backup not created.');
+    }
+    if (!$zip->setPassword($password)) {
+        throw new RuntimeException('Could not set the backup encryption password.');
+    }
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $name = (string) $zip->getNameIndex($i);
+        if ($name === '' || str_ends_with($name, '/')) {
+            continue; // folders hold no data
+        }
+        if (!$zip->setEncryptionIndex($i, ZipArchive::EM_AES_256)) {
+            throw new RuntimeException('Could not encrypt backup entry: ' . $name);
+        }
+    }
+}
+
+/** Removes the unencrypted SQL dump and file copies once they are inside an encrypted zip. */
+function alcrosRegistryRemovePlainBundle(string $bundleDir): void
+{
+    $sql = $bundleDir . DIRECTORY_SEPARATOR . 'alcros-backup.sql';
+    if (is_file($sql)) {
+        @unlink($sql);
+    }
+    alcrosDuplicatiRemoveTree($bundleDir . DIRECTORY_SEPARATOR . 'files');
+}
+
 /** @param list<string> $paths */
 function alcrosZipAddPaths(ZipArchive $zip, array $paths, string $archiveRoot): void
 {
@@ -185,11 +240,26 @@ function alcrosRegistryCreateZipFromBundle(string $bundleDir): string
         $root . '/files',
     ], $root);
 
-    $zip->close();
+    $password = alcrosRegistryBackupPassword();
+    if ($password !== '') {
+        try {
+            alcrosZipEncryptAll($zip, $password);
+        } catch (Throwable $e) {
+            $zip->close();
+            @unlink($zipPath);
+            throw $e;
+        }
+    }
 
-    if (!is_file($zipPath) || filesize($zipPath) === 0) {
+    $closed = $zip->close();
+
+    if (!$closed || !is_file($zipPath) || filesize($zipPath) === 0) {
         @unlink($zipPath);
         throw new RuntimeException('Backup zip was empty or could not be written.');
+    }
+
+    if ($password !== '') {
+        alcrosRegistryRemovePlainBundle($bundleDir);
     }
 
     return $zipPath;
@@ -277,7 +347,10 @@ function runAlcrosRegistryHostedBackup(PDO $pdo, bool $requireEnabled = true): a
         setSetting('registry_backup_last_zip_bytes', (string) $bytes);
         setSetting('registry_backup_last_filename', $filename);
 
-        $message = 'Registry backup zip created.';
+        $encrypted = alcrosRegistryBackupEncryptionEnabled();
+        $message = $encrypted
+            ? 'Registry backup zip created (encrypted, AES-256).'
+            : 'Registry backup zip created (not encrypted - set a backup password in System Settings → Backup).';
         $gdrive = alcrosGoogleDriveMaybeUploadRegistryBackup($zipPath, $filename);
         $gdrivePruned = 0;
         if ($gdrive !== null) {
@@ -305,6 +378,7 @@ function runAlcrosRegistryHostedBackup(PDO $pdo, bool $requireEnabled = true): a
             'manifest' => $bundle['manifest'] ?? null,
             'pruned'   => $pruned,
             'gdrive'   => $gdrive,
+            'encrypted' => $encrypted,
         ];
     } catch (Throwable $e) {
         setSetting('registry_backup_last_run_at', date('Y-m-d H:i:s'));

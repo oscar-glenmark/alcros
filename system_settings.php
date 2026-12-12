@@ -448,9 +448,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($publicUrl !== '' && !preg_match('#^https?://#i', $publicUrl)) {
                 throw new InvalidArgumentException('Public site URL must start with http:// or https://');
             }
+            // Backup encryption password: blank = keep the saved one.
+            $zipPassword = (string) ($_POST['registry_backup_zip_password'] ?? '');
+            $zipPasswordConfirm = (string) ($_POST['registry_backup_zip_password_confirm'] ?? '');
+            if ($zipPassword !== '' || $zipPasswordConfirm !== '') {
+                if (mb_strlen($zipPassword) < ALCROS_REGISTRY_BACKUP_PASSWORD_MIN) {
+                    throw new InvalidArgumentException('Backup password must be at least ' . ALCROS_REGISTRY_BACKUP_PASSWORD_MIN . ' characters.');
+                }
+                if (!hash_equals($zipPassword, $zipPasswordConfirm)) {
+                    throw new InvalidArgumentException('Backup passwords do not match.');
+                }
+                if (!alcrosRegistryBackupEncryptionSupported()) {
+                    throw new InvalidArgumentException('This server\'s PHP zip extension cannot encrypt backups (AES-256).');
+                }
+            }
             setSetting('registry_backup_enabled', $enabled);
             setSetting('registry_backup_retention_count', (string) $retention);
             setSetting('registry_backup_public_url', $publicUrl);
+            $zipPasswordChanged = false;
+            if ($zipPassword !== '') {
+                $zipPasswordChanged = $zipPassword !== alcrosRegistryBackupPassword();
+                setSetting('registry_backup_zip_password', $zipPassword);
+            }
 
             $gdriveEnabled = isset($_POST['registry_backup_gdrive_enabled']) ? '1' : '0';
             $gdriveFolder = alcrosGoogleDriveNormalizeFolderId(
@@ -476,7 +495,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($enabled === '1' && trim(getSetting('registry_backup_cron_token', '')) === '') {
                 alcrosRegistryBackupRegenerateCronToken();
             }
-            settingsFlashSet('success', 'Registry backup settings saved.');
+            if ($zipPasswordChanged) {
+                logActivity($currentStaffId, 'Backup Password Changed', 'Registry backup encryption password updated');
+            }
+            settingsFlashSet('success', 'Registry backup settings saved.' . ($zipPasswordChanged ? ' New backups are encrypted with the new password; older zips still need the old one.' : ''));
             $handled = true;
         } elseif ($action === 'test_registry_gdrive' && $isAdmin) {
             $test = alcrosGoogleDriveTestConnection();
@@ -597,6 +619,8 @@ $registryBackupLastStatus = $isAdmin ? getSetting('registry_backup_last_status',
 $registryBackupLastMessage = $isAdmin ? getSetting('registry_backup_last_message', '') : '';
 $registryBackupLastFilename = $isAdmin ? getSetting('registry_backup_last_filename', '') : '';
 $registryBackupArchives = $isAdmin ? alcrosRegistryBackupListArchives() : [];
+$registryBackupEncrypted = $isAdmin && alcrosRegistryBackupEncryptionEnabled();
+$registryBackupEncryptionSupported = $isAdmin && alcrosRegistryBackupEncryptionSupported();
 $registryBackupGdriveEnabled = $isAdmin && alcrosGoogleDriveBackupEnabled();
 $registryBackupGdriveFolderId = $isAdmin ? alcrosGoogleDriveFolderId() : '';
 $registryBackupGdriveRetention = $isAdmin ? (int) getSetting('registry_backup_gdrive_retention_count', '0') : 0;
@@ -1483,6 +1507,37 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                         <p class="backup-field__hint">Optional - fixes cron/OAuth URLs if the host guess is wrong.</p>
                                                     </div>
                                                 </div>
+                                            </div>
+                                        </section>
+
+                                        <section class="backup-card">
+                                            <div class="backup-card__head">
+                                                <h4 class="backup-card__title"><i data-lucide="lock" class="w-4 h-4 text-slate-500"></i> Encryption</h4>
+                                                <?php if ($registryBackupEncrypted): ?>
+                                                <span class="backup-badge backup-badge--on">AES-256 on</span>
+                                                <?php else: ?>
+                                                <span class="backup-badge backup-badge--off">Not encrypted</span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="backup-card__body">
+                                                <?php if (!$registryBackupEncryptionSupported): ?>
+                                                <p class="backup-status-line backup-status-line--bad">This server's PHP zip extension cannot encrypt (AES-256). Backups stay unencrypted until it is available.</p>
+                                                <?php elseif ($registryBackupEncrypted): ?>
+                                                <p class="backup-status-line backup-status-line--ok">New backup zips are encrypted with AES-256. Open them with 7-Zip or WinRAR using the backup password.</p>
+                                                <?php else: ?>
+                                                <p class="backup-status-line backup-status-line--bad">Backups are not encrypted. Set a backup password to encrypt every new zip (server and Google Drive copies).</p>
+                                                <?php endif; ?>
+                                                <div class="backup-field-grid backup-field-grid--2">
+                                                    <div class="backup-field">
+                                                        <label for="registryBackupZipPassword"><?= $registryBackupEncrypted ? 'New backup password' : 'Backup password' ?></label>
+                                                        <input type="password" id="registryBackupZipPassword" name="registry_backup_zip_password" class="font-mono w-full" minlength="<?= (int) ALCROS_REGISTRY_BACKUP_PASSWORD_MIN ?>" autocomplete="new-password" placeholder="<?= $registryBackupEncrypted ? 'Leave blank to keep the saved password' : 'At least ' . (int) ALCROS_REGISTRY_BACKUP_PASSWORD_MIN . ' characters' ?>">
+                                                    </div>
+                                                    <div class="backup-field">
+                                                        <label for="registryBackupZipPasswordConfirm">Confirm password</label>
+                                                        <input type="password" id="registryBackupZipPasswordConfirm" name="registry_backup_zip_password_confirm" class="font-mono w-full" minlength="<?= (int) ALCROS_REGISTRY_BACKUP_PASSWORD_MIN ?>" autocomplete="new-password">
+                                                    </div>
+                                                </div>
+                                                <p class="backup-field__hint">Write this password down and keep it somewhere safe outside ALCROS. Without it, encrypted backups cannot be opened or restored. Changing it only affects new backups; older zips keep their old password.</p>
                                             </div>
                                         </section>
 

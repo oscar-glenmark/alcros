@@ -3,6 +3,11 @@
  * ALCROS security helpers - headers, CSRF, rate limits, session hardening.
  */
 
+// Hide the PHP version (X-Powered-By: PHP/x.y). expose_php cannot be set in .user.ini on shared hosts.
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header_remove('X-Powered-By');
+}
+
 function securityStoragePath(string $file): string
 {
     $dir = __DIR__ . '/../storage';
@@ -124,14 +129,16 @@ function sendSecurityHeaders(): void
         . 'object-src \'none\'; '
         . 'style-src \'self\' \'unsafe-inline\'; '
         . 'font-src \'self\' data:; '
-        . 'img-src \'self\' data: https:; '
+        . 'img-src \'self\' data:; '
         . 'connect-src \'self\'; '
         . 'frame-ancestors \'self\'; '
         . 'base-uri \'self\'; '
         . 'form-action \'self\''
     );
 
-    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    // On IIS, web.config sends HSTS on every response (static files too); skip here to avoid a duplicate header.
+    $onIis = stripos((string) ($_SERVER['SERVER_SOFTWARE'] ?? ''), 'Microsoft-IIS') !== false;
+    if (!$onIis && !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }
 }

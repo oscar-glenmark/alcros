@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /uploads/
+
+Sitemap: https://alcros-s.publicvm.com/sitemap.xml

@@ -208,11 +208,105 @@
 
     /* ---------- leaving the page during upload ---------- */
 
+    // Closing the tab, reloading or Back: browsers only allow their own "Leave site?" box.
     function uploadUnloadGuard(e) {
         e.preventDefault();
         e.returnValue = '';
         return '';
     }
+
+    var leavePromptOpen = false;
+
+    /** ALCROS pop-up for links/forms inside the system while the file uploads. Resolves true = leave. */
+    function askLeaveDuringUpload() {
+        var msg = 'The CSV file is still uploading. If you leave this page now, the upload stops and nothing is imported. Stay until "Uploading" finishes, then you can go anywhere.';
+        if (!global.AlcrosConfirm || typeof global.AlcrosConfirm.ask !== 'function') {
+            return Promise.resolve(window.confirm(msg));
+        }
+        var promise = global.AlcrosConfirm.ask(msg);
+        var okBtn = document.getElementById('alcrosConfirmOkBtn');
+        var cancelBtn = document.getElementById('alcrosConfirmCancelBtn');
+        var title = document.getElementById('alcrosConfirmTitle');
+        var oldTitle = title ? title.textContent : '';
+        if (okBtn) okBtn.textContent = 'Leave Page';
+        if (cancelBtn) cancelBtn.textContent = 'Stay';
+        if (title) title.textContent = 'Leave this page?';
+        return promise.then(function (ok) {
+            // Put the shared confirm window back as other features expect it.
+            if (cancelBtn) cancelBtn.textContent = 'Cancel';
+            if (title) title.textContent = oldTitle || 'Confirm Action';
+            return ok;
+        });
+    }
+
+    /** Stops the upload, then runs go() (the navigation the user asked for). */
+    function leaveAfterStoppingUpload(go) {
+        window.removeEventListener('beforeunload', uploadUnloadGuard);
+        stop().catch(function () {}).then(go, go);
+    }
+
+    function isPlainNavigationClick(e, link) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
+        if (link.hasAttribute('download')) return false;
+        var target = (link.getAttribute('target') || '').toLowerCase();
+        if (target !== '' && target !== '_self') return false;
+        var href = link.getAttribute('href') || '';
+        if (href === '' || href.charAt(0) === '#' || /^javascript:/i.test(href) || /^(mailto|tel):/i.test(href)) return false;
+        var url;
+        try {
+            url = new URL(link.href, window.location.href);
+        } catch (err) {
+            return false;
+        }
+        // Same page, only the #hash differs: the page is not left.
+        if (url.origin === window.location.origin && url.pathname === window.location.pathname
+            && url.search === window.location.search && url.hash !== '') return false;
+        return true;
+    }
+
+    // Bubble phase on window: features that handle a click/submit themselves (preventDefault) are left alone.
+    window.addEventListener('click', function (e) {
+        if (!uploading || leavePromptOpen) return;
+        var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!link || !isPlainNavigationClick(e, link)) return;
+        e.preventDefault();
+        var href = link.href;
+        leavePromptOpen = true;
+        askLeaveDuringUpload().then(function (leave) {
+            leavePromptOpen = false;
+            if (!leave || !uploading) {
+                if (leave) window.location.href = href; // upload finished meanwhile
+                return;
+            }
+            leaveAfterStoppingUpload(function () { window.location.href = href; });
+        });
+    });
+
+    window.addEventListener('submit', function (e) {
+        if (!uploading || leavePromptOpen || e.defaultPrevented) return;
+        var form = e.target;
+        if (!form || form.tagName !== 'FORM') return;
+        var target = (form.getAttribute('target') || '').toLowerCase();
+        if (target !== '' && target !== '_self') return;
+        e.preventDefault();
+        var submitter = e.submitter || null;
+        leavePromptOpen = true;
+        askLeaveDuringUpload().then(function (leave) {
+            leavePromptOpen = false;
+            if (!leave) return;
+            leaveAfterStoppingUpload(function () {
+                // Keep the clicked button's name/value, then submit without re-running handlers.
+                if (submitter && submitter.name) {
+                    var hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = submitter.name;
+                    hidden.value = submitter.value;
+                    form.appendChild(hidden);
+                }
+                HTMLFormElement.prototype.submit.call(form);
+            });
+        });
+    });
 
     /* ---------- result pop-up ---------- */
 

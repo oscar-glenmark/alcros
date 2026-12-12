@@ -1367,23 +1367,3 @@ a.manage-row-action:hover {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     letter-spacing: 0.12em;
 }
-
-/* Minimized import progress box (bottom-right; above the phone tab bar). Below modals (z-50) so it never covers their buttons. */
-.records-import-dock {
-    position: fixed;
-    right: 1rem;
-    bottom: 1rem;
-    width: 20rem;
-    max-width: calc(100vw - 2rem);
-    z-index: 40;
-}
-
-@media (max-width: 639px) {
-    .records-import-dock {
-        left: max(0.75rem, var(--alcros-safe-left, 0px));
-        right: max(0.75rem, var(--alcros-safe-right, 0px));
-        width: auto;
-        max-width: none;
-        bottom: calc(var(--admin-mobile-tabbar-oval-float, 4.35rem) + 0.5rem);
-    }
-}

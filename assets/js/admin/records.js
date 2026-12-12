@@ -196,8 +196,6 @@
         closeRecordUpdatesModal();
         var entryModal = document.getElementById('entryModal');
         var entryWasOpen = entryModal && !entryModal.classList.contains('hidden');
-        var importModalEl = document.getElementById('importModal');
-        var importWasOpen = importModalEl && !importModalEl.classList.contains('hidden');
         document.querySelectorAll('#entryModal, #importModal, #viewModal').forEach(function (el) {
             el.classList.add('hidden');
             el.classList.remove('flex', 'is-open');
@@ -206,11 +204,9 @@
             }
         });
         document.body.classList.remove('records-view-modal-open', 'records-entry-modal-open');
-        // Closing the import window (X, Cancel, outside click, Minimize) while batches are
-        // still being sent only minimizes it: the import keeps running and the progress box shows.
-        if (importWasOpen && importRun.running) {
-            importRun.minimized = true;
-            showImportDock();
+        // Import window closed: a running background import continues and shows its progress box.
+        if (window.AlcrosImportJobs) {
+            window.AlcrosImportJobs.setDockSuppressed(false);
         }
         if (entryWasOpen && activeEditRecordId && cfg.editLockHeld) {
             releaseActiveRecordLock(false).finally(function () {
@@ -486,12 +482,12 @@
 
     function openImportModal(type) {
         if (!type) return;
-        if (importRun.running) {
-            // An import is still running: bring its window back instead of resetting the form.
-            restoreImportModal();
+        if (importIsBusy()) {
+            // An import is running: show its live progress instead of resetting the form.
+            openModal('importModal');
+            window.AlcrosImportJobs.setDockSuppressed(true);
             return;
         }
-        hideImportDock();
         var importType = document.getElementById('importType');
         var importModalTitle = document.getElementById('importModalTitle');
         var importTemplateLink = document.getElementById('importTemplateLink');
@@ -515,6 +511,9 @@
         var fileInput = document.querySelector('#importForm input[name="csv_file"]');
         if (fileInput) fileInput.value = '';
         openModal('importModal');
+        if (window.AlcrosImportJobs) {
+            window.AlcrosImportJobs.setDockSuppressed(true);
+        }
     }
 
     function closeRecordsExportPanel() {
@@ -929,177 +928,77 @@
         }, true);
     }
 
-    function stripCsvBom(text) {
-        if (!text) return '';
-        if (text.charCodeAt(0) === 0xFEFF) {
-            return text.slice(1);
-        }
-        return text;
-    }
-
-    function parseCsvText(text) {
-        var rows = [];
-        var row = [];
-        var field = '';
-        var inQuotes = false;
-
-        for (var i = 0; i < text.length; i++) {
-            var ch = text.charAt(i);
-            if (inQuotes) {
-                if (ch === '"') {
-                    if (text.charAt(i + 1) === '"') {
-                        field += '"';
-                        i++;
-                    } else {
-                        inQuotes = false;
-                    }
-                } else {
-                    field += ch;
-                }
-                continue;
-            }
-
-            if (ch === '"') {
-                inQuotes = true;
-            } else if (ch === ',') {
-                row.push(field);
-                field = '';
-            } else if (ch === '\r') {
-                continue;
-            } else if (ch === '\n') {
-                row.push(field);
-                rows.push(row);
-                row = [];
-                field = '';
-            } else {
-                field += ch;
-            }
-        }
-
-        if (field !== '' || row.length > 0) {
-            row.push(field);
-            rows.push(row);
-        }
-
-        return rows;
-    }
-
-    function csvRowLooksLikeHeader(row) {
-        var joined = row.join(' ').toLowerCase();
-        return /record_type|first_name|child_first|deceased_first|husband_first|registry_number|registry_no/.test(joined);
-    }
-
-    function setImportProgress(percent, message, dockMessage) {
+    function setImportProgress(percent, message) {
         var wrap = document.getElementById('importProgressWrap');
         var text = document.getElementById('importProgressText');
         var bar = document.getElementById('importProgressBar');
         if (wrap) wrap.classList.remove('hidden');
         if (text) text.textContent = message;
         if (bar) bar.style.width = Math.max(0, Math.min(100, percent)) + '%';
-        updateImportDock(percent, dockMessage || message);
     }
 
-    /* Import run state + minimized progress box (#importDock). */
-    var importRun = {
-        running: false,
-        minimized: false,
-        stopRequested: false
-    };
-
-    function importDockEls() {
-        return {
-            dock: document.getElementById('importDock'),
-            title: document.getElementById('importDockTitle'),
-            text: document.getElementById('importDockText'),
-            bar: document.getElementById('importDockBar'),
-            barWrap: document.getElementById('importDockBarWrap'),
-            open: document.getElementById('importDockOpen'),
-            close: document.getElementById('importDockClose'),
-            reload: document.getElementById('importDockReload')
-        };
+    /* Background import (assets/js/admin/import-jobs.js): the import window shows its live progress. */
+    function importIsBusy() {
+        return !!(window.AlcrosImportJobs && window.AlcrosImportJobs.isBusy());
     }
 
-    function showImportDock() {
-        var d = importDockEls();
-        if (!d.dock) return;
-        d.dock.classList.remove('hidden');
-        refreshIcons(d.dock);
-    }
-
-    function hideImportDock() {
-        var d = importDockEls();
-        importRun.minimized = false;
-        if (!d.dock) return;
-        d.dock.classList.add('hidden');
-        // Back to the "running" look for the next import.
-        if (d.open) d.open.classList.remove('hidden');
-        if (d.close) d.close.classList.add('hidden');
-        if (d.reload) d.reload.classList.add('hidden');
-        if (d.barWrap) d.barWrap.classList.remove('hidden');
-        if (d.bar) {
-            d.bar.style.width = '0%';
-            d.bar.classList.remove('bg-red-500');
-            d.bar.classList.add('bg-blue-600');
-        }
-    }
-
-    function updateImportDock(percent, message) {
-        var d = importDockEls();
-        if (!d.dock) return;
-        if (d.text) d.text.textContent = message;
-        if (d.bar) d.bar.style.width = Math.max(0, Math.min(100, percent)) + '%';
-    }
-
-    /** Final state of the box after a minimized import ends (finished, stopped or failed). */
-    function setImportDockDone(ok, title, message, showReload) {
-        var d = importDockEls();
-        if (!d.dock) return;
-        if (d.title) d.title.textContent = title;
-        if (d.text) d.text.textContent = message;
-        if (d.open) d.open.classList.add('hidden');
-        if (d.close) d.close.classList.remove('hidden');
-        if (d.reload) d.reload.classList.toggle('hidden', !showReload);
-        if (d.bar) {
-            d.bar.style.width = '100%';
-            d.bar.classList.toggle('bg-blue-600', ok);
-            d.bar.classList.toggle('bg-red-500', !ok);
-        }
-        showImportDock();
-    }
-
-    function restoreImportModal() {
-        var d = importDockEls();
-        importRun.minimized = false;
-        if (d.dock) d.dock.classList.add('hidden');
-        openModal('importModal');
-    }
-
-    /** Swaps the import window's buttons between idle and running. */
-    function setImportRunningUi(running) {
-        var minimizeBtn = document.getElementById('importMinimizeBtn');
-        var cancelBtn = document.getElementById('importCancelBtn');
+    /** Swaps the import window's buttons between idle and running (X stays: it closes to the progress box). */
+    function setImportRunningUi(running, stopping) {
         var stopBtn = document.getElementById('importStopBtn');
-        if (minimizeBtn) minimizeBtn.classList.toggle('hidden', !running);
+        var cancelBtn = document.getElementById('importCancelBtn');
+        var submitBtn = document.getElementById('importSubmitBtn');
+        var fileInput = document.querySelector('#importForm input[name="csv_file"]');
         if (cancelBtn) cancelBtn.classList.toggle('hidden', running);
         if (stopBtn) {
             stopBtn.classList.toggle('hidden', !running);
-            stopBtn.disabled = false;
-            stopBtn.textContent = 'Stop Import';
+            stopBtn.disabled = !!stopping;
+            stopBtn.textContent = stopping ? 'Stopping…' : 'Stop Import';
+        }
+        if (submitBtn) {
+            submitBtn.disabled = running;
+            submitBtn.textContent = running ? 'Importing…' : 'Import Records';
+        }
+        if (fileInput) fileInput.disabled = running;
+    }
+
+    function renderImportModalState(snap) {
+        var running = !!(snap.uploading || (snap.job && snap.job.active));
+        if (running) {
+            var type = snap.job ? snap.job.import_type : (snap.uploading && snap.uploading.type);
+            var title = document.getElementById('importModalTitle');
+            if (title && type) {
+                title.textContent = 'Import ' + type.charAt(0).toUpperCase() + type.slice(1) + ' Records';
+            }
+            setImportProgress(window.AlcrosImportJobs.progressPercent(), window.AlcrosImportJobs.progressText(true));
+            setImportRunningUi(true, !!(snap.job && snap.job.stop_requested));
+        } else {
+            resetImportProgress();
+            setImportRunningUi(false, false);
         }
     }
 
-    function requestImportStop() {
-        if (!importRun.running || importRun.stopRequested) return;
-        var ask = window.AlcrosConfirm && typeof window.AlcrosConfirm.ask === 'function'
-            ? window.AlcrosConfirm.ask('Stop the import after the current batch? Rows already imported stay saved.')
-            : Promise.resolve(window.confirm('Stop the import after the current batch? Rows already imported stay saved.'));
-        ask.then(function (ok) {
-            if (!ok || !importRun.running) return;
-            importRun.stopRequested = true;
-            var stopBtn = document.getElementById('importStopBtn');
-            if (stopBtn) {
-                stopBtn.disabled = true;
-                stopBtn.textContent = 'Stopping…';
+    function startBackgroundImport(importForm) {
+        var importTypeEl = document.getElementById('importType');
+        var fileInput = importForm.querySelector('input[name="csv_file"]');
+        var importType = importTypeEl ? importTypeEl.value : '';
+        if (!importType) {
+            alert('Please choose an import type from the Import menu.');
+            return;
+        }
+        if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+            alert('Please choose a CSV file to import.');
+            return;
+        }
+        if (!window.AlcrosImportJobs) {
+            alert('The import could not start. Please reload the page and try again.');
+            return;
+        }
+        window.AlcrosImportJobs.start(fileInput.files[0], importType).catch(function (err) {
+            var message = err && err.message ? err.message : 'Import failed. Please try again.';
+            if (window.AlcrosActionResult && typeof AlcrosActionResult.show === 'function') {
+                AlcrosActionResult.show('error', message);
+            } else {
+                alert(message);
             }
         });
     }
@@ -1111,251 +1010,18 @@
         if (bar) bar.style.width = '0%';
     }
 
-    function postImportBatch(payload) {
-        var apiUrl = cfg.recordsImportApiUrl || 'api/records_import.php';
-        return fetch(apiUrl, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrfInputValue(),
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: JSON.stringify(payload)
-        }).then(function (res) {
-            return res.text().then(function (body) {
-                var data = null;
-                try {
-                    data = body ? JSON.parse(body) : null;
-                } catch (parseErr) {
-                    data = null;
-                }
-                if (!res.ok || !data || data.ok === false) {
-                    var err = (data && (data.error || data.message))
-                        || (body && body.length < 280 ? body.trim() : '')
-                        || ('Import batch failed (HTTP ' + res.status + ').');
-                    throw new Error(err);
-                }
-                return data;
-            });
-        });
-    }
-
-    function runChunkedCsvImport(importForm) {
-        var importTypeEl = document.getElementById('importType');
-        var fileInput = importForm.querySelector('input[name="csv_file"]');
-        var submitBtn = document.getElementById('importSubmitBtn');
-        var importType = importTypeEl ? importTypeEl.value : '';
-        var totals = {
-            imported: 0,
-            skipped: 0,
-            sample_skipped: 0,
-            errors: []
-        };
-
-        if (!importType) {
-            alert('Please choose an import type from the Import menu.');
-            return Promise.resolve();
-        }
-        if (!fileInput || !fileInput.files || !fileInput.files[0]) {
-            alert('Please choose a CSV file to import.');
-            return Promise.resolve();
-        }
-
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Importing…';
-        }
-
-        // Warn before closing/refreshing the tab while batches are still being sent.
-        // Removed in finally(), before the post-import reload.
-        function importUnloadGuard(e) {
-            e.preventDefault();
-            e.returnValue = '';
-            return '';
-        }
-        window.addEventListener('beforeunload', importUnloadGuard);
-
-        importRun.running = true;
-        importRun.stopRequested = false;
-        hideImportDock();
-        var dockTitleEl = document.getElementById('importDockTitle');
-        if (dockTitleEl) {
-            dockTitleEl.textContent = 'Importing ' + importType + ' records';
-        }
-        setImportRunningUi(true);
-
-        setImportProgress(0, 'Reading CSV file…');
-
-        function showImportOutcome(extraNote, dockTitle) {
-            var msg = 'Successfully imported ' + totals.imported.toLocaleString() + ' record(s).';
-            if (totals.sample_skipped > 0) {
-                msg += ' Skipped ' + totals.sample_skipped.toLocaleString() + ' template sample row(s).';
-            }
-            if (totals.skipped > 0) {
-                msg += ' Skipped ' + totals.skipped.toLocaleString() + ' invalid row(s).';
-            }
-            if (totals.errors.length) {
-                msg += ' ' + totals.errors.slice(0, 2).join(' ');
-            }
-            if (extraNote) {
-                msg += ' ' + extraNote;
-            }
-
-            var outcomeType = totals.imported > 0 ? 'success' : 'error';
-            if (window.AlcrosActionResult && typeof AlcrosActionResult.show === 'function') {
-                AlcrosActionResult.show(outcomeType, msg);
-            } else {
-                alert(msg);
-            }
-
-            if (importRun.minimized) {
-                // Minimized: the staff member may be working on the page, so never reload by itself.
-                var dockMsg = totals.imported.toLocaleString() + ' imported';
-                if (totals.skipped > 0) {
-                    dockMsg += ', ' + totals.skipped.toLocaleString() + ' skipped';
-                }
-                dockMsg += '.';
-                if (extraNote) {
-                    dockMsg += ' ' + extraNote;
-                }
-                setImportDockDone(
-                    totals.imported > 0,
-                    dockTitle || (totals.imported > 0 ? 'Import finished' : 'Import ended'),
-                    dockMsg,
-                    totals.imported > 0
-                );
-                return;
-            }
-
-            if (totals.imported > 0) {
-                window.setTimeout(function () {
-                    window.location.reload();
-                }, 900);
-            }
-        }
-
-        return fileInput.files[0].text().then(function (rawText) {
-            var parsedRows = parseCsvText(stripCsvBom(rawText));
-            var headers = [];
-            var dataRows = parsedRows;
-            var startLine = 1;
-
-            if (parsedRows.length > 0 && csvRowLooksLikeHeader(parsedRows[0])) {
-                headers = parsedRows[0].map(function (cell) {
-                    return String(cell || '').trim();
-                });
-                dataRows = parsedRows.slice(1);
-                startLine = 2;
-            }
-
-            if (!dataRows.length) {
-                throw new Error('The CSV file has no data rows to import.');
-            }
-
-            var batchSize = 250;
-            var lineOffset = startLine;
-            var batchIndex = 0;
-            var totalBatches = Math.ceil(dataRows.length / batchSize);
-            var stoppedEarly = false;
-
-            function sendNextBatch() {
-                if (batchIndex >= totalBatches) {
-                    return Promise.resolve();
-                }
-                if (importRun.stopRequested) {
-                    stoppedEarly = true;
-                    return Promise.resolve();
-                }
-
-                var slice = dataRows.slice(batchIndex * batchSize, (batchIndex + 1) * batchSize);
-                var percent = Math.round((batchIndex / totalBatches) * 100);
-                setImportProgress(
-                    percent,
-                    'Importing batch ' + (batchIndex + 1) + ' of ' + totalBatches +
-                    ' (' + totals.imported.toLocaleString() + ' saved so far)… Keep this tab open until it finishes.',
-                    totals.imported.toLocaleString() + ' saved · batch ' + (batchIndex + 1) + ' of ' + totalBatches + ' (' + percent + '%)'
-                );
-
-                var isLastBatch = batchIndex === totalBatches - 1;
-                var payload = {
-                    import_type: importType,
-                    headers: batchIndex === 0 ? headers : headers,
-                    rows: slice,
-                    start_line: lineOffset,
-                    finalize: isLastBatch,
-                    imported_total: totals.imported
-                };
-
-                return postImportBatch(payload).then(function (result) {
-                    totals.imported += Number(result.imported || 0);
-                    totals.skipped += Number(result.skipped || 0);
-                    totals.sample_skipped += Number(result.sample_skipped || 0);
-                    if (Array.isArray(result.errors)) {
-                        totals.errors = totals.errors.concat(result.errors);
-                    }
-                    lineOffset += slice.length;
-                    batchIndex++;
-                    return sendNextBatch();
-                });
-            }
-
-            return sendNextBatch().then(function () {
-                if (stoppedEarly) {
-                    setImportProgress(100, 'Import stopped.');
-                    showImportOutcome('Import stopped before the end. Import the same file again to add the rest; rows already imported are skipped.', 'Import stopped');
-                    return;
-                }
-                setImportProgress(100, 'Import complete.');
-                showImportOutcome();
-            });
-        }).catch(function (err) {
-            var message = err && err.message ? err.message : 'Import failed. Please try again.';
-            if (totals.imported > 0) {
-                showImportOutcome('However, the import could not finish cleanly: ' + message, 'Import ended early');
-                return;
-            }
-            if (window.AlcrosActionResult && typeof AlcrosActionResult.show === 'function') {
-                AlcrosActionResult.show('error', message);
-            } else {
-                alert(message);
-            }
-            if (importRun.minimized) {
-                setImportDockDone(false, 'Import failed', message, false);
-            }
-        }).finally(function () {
-            window.removeEventListener('beforeunload', importUnloadGuard);
-            importRun.running = false;
-            importRun.stopRequested = false;
-            setImportRunningUi(false);
-            resetImportProgress();
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Import Records';
-            }
-        });
-    }
-
-    function bindImportDock() {
-        var minimizeBtn = document.getElementById('importMinimizeBtn');
-        if (minimizeBtn) minimizeBtn.addEventListener('click', closeAllModals);
-        var stopBtn = document.getElementById('importStopBtn');
-        if (stopBtn) stopBtn.addEventListener('click', requestImportStop);
-        var d = importDockEls();
-        if (d.open) d.open.addEventListener('click', restoreImportModal);
-        if (d.close) d.close.addEventListener('click', hideImportDock);
-        if (d.reload) {
-            d.reload.addEventListener('click', function () {
-                window.location.reload();
-            });
-        }
-    }
-
     function bindImportForm() {
         var importForm = document.getElementById('importForm');
         if (!importForm) return;
-        bindImportDock();
+        var stopBtn = document.getElementById('importStopBtn');
+        if (stopBtn) {
+            stopBtn.addEventListener('click', function () {
+                if (window.AlcrosImportJobs) window.AlcrosImportJobs.confirmStop();
+            });
+        }
+        if (window.AlcrosImportJobs) {
+            window.AlcrosImportJobs.subscribe(renderImportModalState);
+        }
 
         importForm.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -1363,7 +1029,10 @@
 
             if (importForm.dataset.alcrosImportGo === '1') {
                 delete importForm.dataset.alcrosImportGo;
-                runChunkedCsvImport(importForm);
+                startBackgroundImport(importForm);
+                return;
+            }
+            if (importIsBusy()) {
                 return;
             }
 

@@ -34,7 +34,8 @@ function adminCoreStyles(): string
         . stylesheetTag('core/mobile-tabbar-theme.css') . "\n    "
         . stylesheetTag('admin/notifications.css') . "\n    "
         . stylesheetTag('admin/print-layout.css') . "\n    "
-        . stylesheetTag('admin/date-picker.css');
+        . stylesheetTag('admin/date-picker.css') . "\n    "
+        . stylesheetTag('admin/import-jobs.css');
 }
 
 function adminPageStyles(string $page): string
@@ -252,6 +253,7 @@ function adminCoreScripts(): string
         'admin/notifications.js',
         'core/desktop-notify.js',
         'core/realtime.js',
+        'admin/import-jobs.js',
     ];
 
     return scriptTags($scripts);

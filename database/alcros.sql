@@ -641,3 +641,33 @@ ALTER TABLE document_requests
     FOREIGN KEY (civil_record_id) REFERENCES civil_records(id)
     ON DELETE SET NULL ON UPDATE CASCADE;
 
+
+-- Background CSV imports (Records > Import). Created on first use too (includes/records_import_jobs.php).
+CREATE TABLE IF NOT EXISTS records_import_jobs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    staff_id VARCHAR(50) NOT NULL,
+    import_type VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'uploading',
+    file_name VARCHAR(255) NOT NULL DEFAULT '',
+    file_path VARCHAR(255) NOT NULL DEFAULT '',
+    file_size BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    uploaded_bytes BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    processing_size BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    csv_delimiter VARCHAR(2) NOT NULL DEFAULT ',',
+    headers_json MEDIUMTEXT NULL,
+    byte_offset BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    next_line INT UNSIGNED NOT NULL DEFAULT 1,
+    imported INT UNSIGNED NOT NULL DEFAULT 0,
+    skipped INT UNSIGNED NOT NULL DEFAULT 0,
+    sample_skipped INT UNSIGNED NOT NULL DEFAULT 0,
+    errors_json MEDIUMTEXT NULL,
+    message VARCHAR(500) NOT NULL DEFAULT '',
+    stop_requested TINYINT(1) NOT NULL DEFAULT 0,
+    retry_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    lease_until INT UNSIGNED NULL,
+    notified TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    finished_at TIMESTAMP NULL DEFAULT NULL,
+    INDEX idx_import_jobs_staff_status (staff_id, status)
+) ENGINE=InnoDB;

@@ -1,0 +1,90 @@
+/* Background import progress box (assets/js/admin/import-jobs.js), shown on every staff page. */
+.alcros-import-dock {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    width: 20rem;
+    max-width: calc(100vw - 2rem);
+    z-index: 40; /* below modals (z-50) so it never covers their buttons */
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.18), 0 4px 10px -6px rgba(15, 23, 42, 0.12);
+    padding: 0.875rem 1rem 1rem;
+    font-family: inherit;
+}
+
+.alcros-import-dock[hidden] {
+    display: none;
+}
+
+.alcros-import-dock__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.alcros-import-dock__title {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.alcros-import-dock__stop {
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: #dc2626;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.3rem 0.7rem;
+    cursor: pointer;
+}
+
+.alcros-import-dock__stop:hover {
+    background: #b91c1c;
+}
+
+.alcros-import-dock__stop:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.alcros-import-dock__text {
+    margin: 0.25rem 0 0;
+    font-size: 0.75rem;
+    color: #64748b;
+}
+
+.alcros-import-dock__bar {
+    margin-top: 0.75rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: #f1f5f9;
+    overflow: hidden;
+}
+
+.alcros-import-dock__fill {
+    height: 100%;
+    width: 0;
+    background: #2563eb;
+    transition: width 0.2s ease;
+}
+
+/* Phones: full width, above the bottom tab bar. */
+@media (max-width: 639px) {
+    .alcros-import-dock {
+        left: max(0.75rem, var(--alcros-safe-left, 0px));
+        right: max(0.75rem, var(--alcros-safe-right, 0px));
+        width: auto;
+        max-width: none;
+        bottom: calc(var(--admin-mobile-tabbar-oval-float, 4.35rem) + 0.5rem);
+    }
+}

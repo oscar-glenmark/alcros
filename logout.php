@@ -17,6 +17,14 @@ try {
 } catch (Throwable $e) {
     staffRememberMeClearCookie();
 }
+if ($staff) {
+    // Other open tabs keep their own tab token; invalidate them so they cannot sign this browser back in.
+    try {
+        staffRevokeAuthTokens(getDB(), (string) $staff['staff_id']);
+    } catch (Throwable $e) {
+        // ignore: logout still ends this session
+    }
+}
 staffSessionLogout();
 ?>
 <!DOCTYPE html>

@@ -15,11 +15,13 @@ function authTokenFromRequest(): ?string
 
 function createStaffAuthToken(array $staff): string
 {
+    $now = time();
     $payload = [
         'staff_id' => (string) $staff['staff_id'],
         'name'     => personNameFromRow($staff),
         'role'     => (string) ($staff['role'] ?: 'Staff'),
-        'exp'      => time() + 86400 * 7,
+        'iat'      => $now,
+        'exp'      => $now + STAFF_IDLE_TIMEOUT_SECONDS,
     ];
     $b64 = rtrim(strtr(base64_encode(json_encode($payload, JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
     $sig = hash_hmac('sha256', $b64, staffTokenSecret());
@@ -47,8 +49,89 @@ function validateStaffAuthToken(string $token): ?array
     if (!is_array($data) || empty($data['staff_id']) || (int) ($data['exp'] ?? 0) < time()) {
         return null;
     }
+    // Tokens issued under the old 7-day policy are refused, so no tab outlives the 10-hour idle limit.
+    if ((int) $data['exp'] > time() + STAFF_IDLE_TIMEOUT_SECONDS + STAFF_IDLE_TIMEOUT_SLACK_SECONDS) {
+        return null;
+    }
 
     return $data;
+}
+
+function ensureStaffTokenRevokeColumn(PDO $pdo): bool
+{
+    static $ok = null;
+    if ($ok !== null) {
+        return $ok;
+    }
+
+    try {
+        $pdo->query('SELECT tokens_revoked_at FROM staff LIMIT 1');
+        $ok = true;
+    } catch (Throwable) {
+        try {
+            $pdo->exec('ALTER TABLE staff ADD COLUMN tokens_revoked_at INT UNSIGNED NULL DEFAULT NULL');
+            $ok = true;
+        } catch (Throwable $e) {
+            error_log('ALCROS: could not add staff.tokens_revoked_at: ' . $e->getMessage());
+            $ok = false;
+        }
+    }
+
+    return $ok;
+}
+
+/**
+ * Invalidates every tab token (alcros_auth) issued to this staff member so far: used on logout and
+ * password changes, so other open tabs cannot sign the browser back in. Their sessions elsewhere are untouched.
+ */
+function staffRevokeAuthTokens(PDO $pdo, string $staffId): void
+{
+    $staffId = trim($staffId);
+    if ($staffId === '') {
+        return;
+    }
+
+    try {
+        if (ensureStaffTokenRevokeColumn($pdo)) {
+            $pdo->prepare('UPDATE staff SET tokens_revoked_at = ? WHERE staff_id = ?')->execute([time(), $staffId]);
+        }
+    } catch (Throwable $e) {
+        error_log('ALCROS: could not revoke tab tokens for ' . $staffId . ': ' . $e->getMessage());
+    }
+}
+
+/** True when the token was issued before the staff member's last logout or password change. */
+function staffAuthTokenRevoked(array $tokenData): bool
+{
+    static $cache = [];
+
+    $staffId = (string) ($tokenData['staff_id'] ?? '');
+    $issuedAt = isset($tokenData['iat'])
+        ? (int) $tokenData['iat']
+        : (int) ($tokenData['exp'] ?? 0) - STAFF_IDLE_TIMEOUT_SECONDS;
+    if ($staffId === '') {
+        return true;
+    }
+
+    if (!array_key_exists($staffId, $cache)) {
+        $cache[$staffId] = 0;
+        try {
+            if (!function_exists('getDB')) {
+                require_once __DIR__ . '/../config/database.php';
+            }
+            $pdo = getDB();
+            if (ensureStaffTokenRevokeColumn($pdo)) {
+                $stmt = $pdo->prepare('SELECT tokens_revoked_at FROM staff WHERE staff_id = ? LIMIT 1');
+                $stmt->execute([$staffId]);
+                $cache[$staffId] = (int) ($stmt->fetchColumn() ?: 0);
+            }
+        } catch (Throwable $e) {
+            // Check unavailable: behave as before this safeguard existed.
+            error_log('ALCROS: tab token revocation check failed: ' . $e->getMessage());
+        }
+    }
+
+    return $cache[$staffId] > 0 && $issuedAt < $cache[$staffId];
 }
 
 function staffSessionLogin(array $staff, bool $regenerate = false): void
@@ -77,7 +160,24 @@ function staffSessionLogout(): void
 }
 
 const STAFF_REMEMBER_COOKIE = 'alcros_remember';
-const STAFF_REMEMBER_DAYS = 30;
+/** Signed out after 10 hours (one office day) with no page opened. Also the lifetime of Remember me and tab tokens. */
+const STAFF_IDLE_TIMEOUT_SECONDS = 36000;
+/** Small allowance for clock drift when checking that a saved sign-in is not from the old, longer policy. */
+const STAFF_IDLE_TIMEOUT_SLACK_SECONDS = 120;
+
+/**
+ * Last-activity time implied by a sign-in that expires 10 hours after it was issued or renewed.
+ * Used when a session is rebuilt from Remember me or a tab token, so the idle clock is not reset.
+ */
+function staffIdleAnchorFromExpiry(int $expiresTs): int
+{
+    $now = time();
+    if ($expiresTs <= 0) {
+        return $now;
+    }
+
+    return max(1, min($now, $expiresTs - STAFF_IDLE_TIMEOUT_SECONDS));
+}
 
 function staffRememberCookieParams(): array
 {
@@ -86,7 +186,7 @@ function staffRememberCookieParams(): array
     }
 
     return [
-        'expires'  => time() + (STAFF_REMEMBER_DAYS * 86400),
+        'expires'  => time() + STAFF_IDLE_TIMEOUT_SECONDS,
         'path'     => '/',
         'domain'   => '',
         'secure'   => alcrosRequestIsHttps(),
@@ -156,7 +256,7 @@ function staffRememberMeIssue(PDO $pdo, array $staff): void
 
     $raw = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
     $hash = hash('sha256', $raw);
-    $expiresAt = date('Y-m-d H:i:s', time() + (STAFF_REMEMBER_DAYS * 86400));
+    $expiresAt = date('Y-m-d H:i:s', time() + STAFF_IDLE_TIMEOUT_SECONDS);
 
     $pdo->prepare(
         'UPDATE staff SET remember_token_hash = ?, remember_token_expires_at = ? WHERE staff_id = ?'
@@ -171,19 +271,21 @@ function staffRememberMePurgeExpired(PDO $pdo): void
 {
     try {
         ensureStaffRememberColumns($pdo);
-        $pdo->exec(
+        // PHP time (office timezone), so the check does not depend on the MySQL session timezone.
+        $pdo->prepare(
             'UPDATE staff SET remember_token_hash = NULL, remember_token_expires_at = NULL
-             WHERE remember_token_expires_at IS NOT NULL AND remember_token_expires_at < NOW()'
-        );
+             WHERE remember_token_expires_at IS NOT NULL AND remember_token_expires_at < ?'
+        )->execute([date('Y-m-d H:i:s')]);
     } catch (Throwable $e) {
         // Non-fatal.
     }
 }
 
 /**
- * Remember me lasts 30 days from the last activity, not from sign-in: each page a staff member
- * opens moves the expiry 30 days ahead (at most once a day). Automatic API refreshes do not
- * count, so a browser left open still signs out after 30 days with no activity.
+ * Remember me lasts 10 hours from the last activity, not from sign-in: each page a staff member
+ * opens moves the expiry 10 hours ahead (at most every 5 minutes, so the saved expiry is never
+ * later than 10 hours after the last page). Automatic API refreshes do not count, so a browser
+ * left open still signs out after 10 hours with no activity.
  */
 function staffRememberMeRenewOnActivity(string $staffId): void
 {
@@ -196,8 +298,8 @@ function staffRememberMeRenewOnActivity(string $staffId): void
         return;
     }
 
-    $today = date('Y-m-d');
-    if (($_SESSION['staff_remember_renewed_on'] ?? '') === $today) {
+    $now = time();
+    if ($now - (int) ($_SESSION['staff_remember_renewed_at'] ?? 0) < 300) {
         return;
     }
 
@@ -207,16 +309,16 @@ function staffRememberMeRenewOnActivity(string $staffId): void
         }
         $pdo = getDB();
         ensureStaffRememberColumns($pdo);
-        $expiresAt = date('Y-m-d H:i:s', time() + (STAFF_REMEMBER_DAYS * 86400));
+        $expiresAt = date('Y-m-d H:i:s', $now + STAFF_IDLE_TIMEOUT_SECONDS);
         $stmt = $pdo->prepare(
             'UPDATE staff SET remember_token_expires_at = ?
-             WHERE remember_token_hash = ? AND staff_id = ? AND remember_token_expires_at > NOW()'
+             WHERE remember_token_hash = ? AND staff_id = ? AND remember_token_expires_at > ?'
         );
-        $stmt->execute([$expiresAt, hash('sha256', $raw), $staffId]);
+        $stmt->execute([$expiresAt, hash('sha256', $raw), $staffId, date('Y-m-d H:i:s', $now)]);
         if ($stmt->rowCount() > 0) {
             setcookie(STAFF_REMEMBER_COOKIE, $raw, staffRememberCookieParams());
         }
-        $_SESSION['staff_remember_renewed_on'] = $today;
+        $_SESSION['staff_remember_renewed_at'] = $now;
     } catch (Throwable $e) {
         // Non-fatal: the saved sign-in keeps its current expiry.
     }
@@ -270,6 +372,9 @@ function staffRememberMeRevokeAllForStaff(PDO $pdo, string $staffId): void
     $pdo->prepare(
         'UPDATE staff SET remember_token_hash = NULL, remember_token_expires_at = NULL WHERE staff_id = ?'
     )->execute([$staffId]);
+
+    // Used on every password change/reset: open tabs holding an older tab token are signed out too.
+    staffRevokeAuthTokens($pdo, $staffId);
 }
 
 function staffRememberMeTryRestore(): bool
@@ -292,19 +397,26 @@ function staffRememberMeTryRestore(): bool
         staffRememberMePurgeExpired($pdo);
 
         $hash = hash('sha256', $raw);
+        $now = time();
+        // Upper bound rejects sign-ins saved under the old 30-day policy (they must sign in again once).
         $stmt = $pdo->prepare(
-            'SELECT staff_id, first_name, middle_name, last_name, role
+            'SELECT staff_id, first_name, middle_name, last_name, role, remember_token_expires_at
              FROM staff
-             WHERE remember_token_hash = ? AND remember_token_expires_at > NOW()
+             WHERE remember_token_hash = ? AND remember_token_expires_at > ? AND remember_token_expires_at <= ?
              LIMIT 1'
         );
-        $stmt->execute([$hash]);
+        $stmt->execute([
+            $hash,
+            date('Y-m-d H:i:s', $now),
+            date('Y-m-d H:i:s', $now + STAFF_IDLE_TIMEOUT_SECONDS + STAFF_IDLE_TIMEOUT_SLACK_SECONDS),
+        ]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             staffRememberMeRevokeRaw($pdo, $raw);
 
             return false;
         }
+        $expiresTs = strtotime((string) ($row['remember_token_expires_at'] ?? ''));
 
         staffSessionLogin([
             'staff_id'    => (string) $row['staff_id'],
@@ -315,6 +427,8 @@ function staffRememberMeTryRestore(): bool
         ], true);
         $_SESSION['staff_hydrated_at'] = time();
         $_SESSION['staff_remember_me'] = 1;
+        // Idle clock continues from the last renewal (expiry - 10 h), not from this restore.
+        $_SESSION['staff_last_page_at'] = staffIdleAnchorFromExpiry($expiresTs !== false ? $expiresTs : 0);
 
         return true;
     } catch (Throwable $e) {
@@ -328,10 +442,13 @@ function getStaffFromSession(): ?array
         return null;
     }
 
-    // Signed out after 30 days with no page opened (automatic refreshes do not count).
+    // Signed out after 10 hours with no page opened (automatic refreshes do not count).
     $lastPageAt = (int) ($_SESSION['staff_last_page_at'] ?? 0);
-    if ($lastPageAt > 0 && time() - $lastPageAt > STAFF_REMEMBER_DAYS * 86400) {
-        foreach (['staff_id', 'staff_name', 'staff_role', 'staff_hydrated_at', 'staff_remember_me', 'staff_last_page_at', 'staff_remember_renewed_on'] as $key) {
+    if ($lastPageAt <= 0) {
+        // No activity recorded yet (e.g. just signed in): start the idle clock now, never skip the check.
+        $_SESSION['staff_last_page_at'] = time();
+    } elseif (time() - $lastPageAt > STAFF_IDLE_TIMEOUT_SECONDS) {
+        foreach (['staff_id', 'staff_name', 'staff_role', 'staff_hydrated_at', 'staff_remember_me', 'staff_last_page_at', 'staff_remember_renewed_on', 'staff_remember_renewed_at'] as $key) {
             unset($_SESSION[$key]);
         }
 
@@ -378,6 +495,14 @@ function getAuthenticatedStaff(bool $lightweight = false): ?array
     $token = authTokenFromRequest();
     $fromToken = ($token !== null && $token !== '') ? validateStaffAuthToken($token) : null;
     $tokenTabStaff = null;
+
+    // Only when the token itself identifies the user (no session, or another account's tab):
+    // refuse tokens issued before that user's last logout or password change.
+    if ($fromToken !== null
+        && ($sessionStaff === null || (string) $fromToken['staff_id'] !== (string) $sessionStaff['staff_id'])
+        && staffAuthTokenRevoked($fromToken)) {
+        $fromToken = null;
+    }
 
     if ($fromToken !== null && $sessionStaff !== null
         && (string) $fromToken['staff_id'] !== (string) $sessionStaff['staff_id']) {
@@ -448,6 +573,10 @@ function getAuthenticatedStaff(bool $lightweight = false): ?array
         if ($staff) {
             staffSessionLogin($staff);
             $_SESSION['staff_hydrated_at'] = time();
+            if (empty($_SESSION['staff_last_page_at'])) {
+                // Rebuilt from a tab token: the idle clock continues from when the token was issued (a page open).
+                $_SESSION['staff_last_page_at'] = staffIdleAnchorFromExpiry((int) ($fromToken['exp'] ?? 0));
+            }
 
             return $staff;
         }
@@ -492,8 +621,11 @@ function staffAuthToken(): ?string
     $staff = getAuthenticatedStaff(true);
     if ($staff === null) {
         $fromRequest = authTokenFromRequest();
-        if ($fromRequest !== null && validateStaffAuthToken($fromRequest) !== null) {
-            return $fromRequest;
+        if ($fromRequest !== null) {
+            $fromRequestData = validateStaffAuthToken($fromRequest);
+            if ($fromRequestData !== null && !staffAuthTokenRevoked($fromRequestData)) {
+                return $fromRequest;
+            }
         }
 
         return null;

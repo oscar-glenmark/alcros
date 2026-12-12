@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS staff (
     password_reset_otp_hash VARCHAR(255) DEFAULT NULL,
     password_reset_otp_expires_at DATETIME DEFAULT NULL,
     password_reset_otp_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    tokens_revoked_at INT UNSIGNED DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_staff_remember_hash (remember_token_hash)
 ) ENGINE=InnoDB;

@@ -800,7 +800,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                             ['icon' => 'id-card', 'tone' => 'bg-violet-50 text-violet-600', 'title' => 'Staff IDs',
                              'text' => 'Letters, numbers, and hyphens only (e.g. ALORAN-001).'],
                             ['icon' => 'timer', 'tone' => 'bg-rose-50 text-rose-600', 'title' => 'Session',
-                             'text' => 'Signed out after 30 days without opening a page. Remember me keeps you signed in for 30 days and renews while you use the system; without it, closing the browser signs you out.',
+                             'text' => 'Signed out after 10 hours (one office day) without opening a page. Remember me keeps you signed in after closing the browser, within the same 10 hours; without it, closing the browser signs you out.',
                              'wide' => true],
                         ];
                         ?>

@@ -135,6 +135,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($staff && password_verify($password, (string) $staff['password_hash'])) {
 
                 staffSessionLogin($staff, true);
+                // A password sign-in starts a fresh 10-hour idle clock.
+                $_SESSION['staff_last_page_at'] = time();
 
                 if ($rememberMeChecked) {
                     try {

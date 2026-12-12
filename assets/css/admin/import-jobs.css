@@ -36,11 +36,11 @@
     color: #0f172a;
 }
 
-.alcros-import-dock__stop {
+.alcros-import-dock__open {
     flex-shrink: 0;
     border: 0;
     border-radius: 0.5rem;
-    background: #dc2626;
+    background: #2563eb;
     color: #fff;
     font-size: 0.75rem;
     font-weight: 700;
@@ -48,13 +48,8 @@
     cursor: pointer;
 }
 
-.alcros-import-dock__stop:hover {
-    background: #b91c1c;
-}
-
-.alcros-import-dock__stop:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+.alcros-import-dock__open:hover {
+    background: #1d4ed8;
 }
 
 .alcros-import-dock__text {

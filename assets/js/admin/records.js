@@ -1010,6 +1010,37 @@
         if (bar) bar.style.width = '0%';
     }
 
+    /** records.php?import=open (from "Open" in the progress box on another page): open the running import's window. */
+    function openImportWindowFromLink() {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('import') !== 'open') return;
+        params.delete('import');
+        var query = params.toString();
+        if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+        }
+        var done = false;
+        var unsubscribe = null;
+        function finish() {
+            done = true;
+            if (unsubscribe) unsubscribe();
+        }
+        unsubscribe = window.AlcrosImportJobs.subscribe(function (snap) {
+            if (done) return;
+            var job = snap.job;
+            if (snap.uploading || (job && job.active)) {
+                finish();
+                openImportModal(job ? job.import_type : snap.uploading.type);
+            }
+        });
+        if (done) {
+            unsubscribe();
+        } else {
+            // The job state arrives from the server shortly; stop waiting if there is none.
+            window.setTimeout(finish, 10000);
+        }
+    }
+
     function bindImportForm() {
         var importForm = document.getElementById('importForm');
         if (!importForm) return;
@@ -1021,6 +1052,13 @@
         }
         if (window.AlcrosImportJobs) {
             window.AlcrosImportJobs.subscribe(renderImportModalState);
+            // "Open" in the progress box opens this window (it has the Stop button).
+            if (typeof window.AlcrosImportJobs.setOpenHandler === 'function') {
+                window.AlcrosImportJobs.setOpenHandler(function (type) {
+                    openImportModal(type || 'birth');
+                });
+            }
+            openImportWindowFromLink();
         }
 
         importForm.addEventListener('submit', function (e) {

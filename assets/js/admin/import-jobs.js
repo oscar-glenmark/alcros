@@ -26,6 +26,7 @@
     var dockSuppressed = false;
     var resultShownFor = null;
     var dockEl = null;
+    var openHandler = null;       // set by the Records page (records.js) to open its import window
 
     function csrfToken() {
         var el = document.querySelector('#alcros-staff-csrf input[name="csrf_token"]')
@@ -166,12 +167,12 @@
         dockEl.innerHTML =
             '<div class="alcros-import-dock__head">' +
                 '<p class="alcros-import-dock__title"></p>' +
-                '<button type="button" class="alcros-import-dock__stop">Stop</button>' +
+                '<button type="button" class="alcros-import-dock__open">Open</button>' +
             '</div>' +
             '<p class="alcros-import-dock__text"></p>' +
             '<div class="alcros-import-dock__bar"><div class="alcros-import-dock__fill"></div></div>';
-        dockEl.querySelector('.alcros-import-dock__stop').addEventListener('click', function () {
-            confirmStop();
+        dockEl.querySelector('.alcros-import-dock__open').addEventListener('click', function () {
+            openImportWindow();
         });
         document.body.appendChild(dockEl);
         return dockEl;
@@ -188,9 +189,21 @@
         el.querySelector('.alcros-import-dock__title').textContent = 'Importing ' + String(type || '') + ' records';
         el.querySelector('.alcros-import-dock__text').textContent = progressText(false);
         el.querySelector('.alcros-import-dock__fill').style.width = Math.max(0, Math.min(100, progressPercent())) + '%';
-        var stopBtn = el.querySelector('.alcros-import-dock__stop');
-        stopBtn.disabled = !!(job && job.stop_requested);
         el.hidden = false;
+    }
+
+    /** Opens the import window (it has the Stop button). Other pages go to Records and open it there. */
+    function openImportWindow() {
+        var type = job ? job.import_type : (uploading && uploading.type);
+        if (typeof openHandler === 'function') {
+            openHandler(type || '');
+            return;
+        }
+        if (/\/records\.php$/.test(window.location.pathname)) return; // Records page without the import window
+
+        var url = new URL('records.php', window.location.href);
+        url.searchParams.set('import', 'open');
+        window.location.href = url.toString();
     }
 
     /* ---------- leaving the page during upload ---------- */
@@ -488,6 +501,7 @@
         confirmStop: confirmStop,
         subscribe: subscribe,
         setDockSuppressed: setDockSuppressed,
+        setOpenHandler: function (fn) { openHandler = typeof fn === 'function' ? fn : null; },
         isBusy: function () { return !!uploading || isActive(job); },
         progressText: progressText,
         progressPercent: progressPercent

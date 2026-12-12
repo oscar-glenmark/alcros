@@ -743,7 +743,10 @@ $pageSubtitle = 'Manage birth, death, and marriage registry entries with search,
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
             <div class="flex justify-between items-center mb-6">
                 <h2 class="text-lg font-black text-slate-900" id="importModalTitle">Import Records</h2>
-                <button type="button" class="text-gray-400 hover:text-gray-600 close-modal"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="importMinimizeBtn" class="hidden text-gray-400 hover:text-gray-600" title="Minimize - the import keeps running" aria-label="Minimize import window"><i data-lucide="minus" class="w-5 h-5"></i></button>
+                    <button type="button" class="text-gray-400 hover:text-gray-600 close-modal"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
             </div>
             <form method="POST" enctype="multipart/form-data" class="space-y-4" id="importForm" data-no-confirm data-no-loading action="<?= htmlspecialchars(buildAuthUrl('records.php')) ?>">
                 <?= authFormField() ?>
@@ -765,10 +768,27 @@ $pageSubtitle = 'Manage birth, death, and marriage registry entries with search,
                 </div>
                 <div class="flex gap-3 pt-2" id="importFormActions">
                     <button type="submit" id="importSubmitBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 text-sm font-bold">Import Records</button>
-                    <button type="button" class="flex-1 border border-gray-200 rounded-xl py-3 text-sm font-bold text-gray-600 hover:bg-gray-50 close-modal">Cancel</button>
+                    <button type="button" id="importCancelBtn" class="flex-1 border border-gray-200 rounded-xl py-3 text-sm font-bold text-gray-600 hover:bg-gray-50 close-modal">Cancel</button>
+                    <button type="button" id="importStopBtn" class="hidden flex-1 border border-red-200 rounded-xl py-3 text-sm font-bold text-red-600 hover:bg-red-50">Stop Import</button>
                 </div>
             </form>
         </div>
+    </div>
+
+    <!-- Minimized import: progress box shown while the import window is closed. -->
+    <div id="importDock" class="records-import-dock hidden bg-white rounded-2xl shadow-xl border border-slate-200 p-4" role="status" aria-live="polite">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p id="importDockTitle" class="text-sm font-bold text-slate-900 truncate">Importing records</p>
+                <p id="importDockText" class="text-xs text-slate-500 mt-0.5">Preparing import…</p>
+            </div>
+            <button type="button" id="importDockOpen" class="shrink-0 text-xs font-bold text-blue-600 hover:underline">Open</button>
+            <button type="button" id="importDockClose" class="hidden shrink-0 text-gray-400 hover:text-gray-600" aria-label="Close"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div id="importDockBarWrap" class="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-3">
+            <div id="importDockBar" class="h-full bg-blue-600 transition-all duration-200" style="width:0%"></div>
+        </div>
+        <button type="button" id="importDockReload" class="hidden mt-3 w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-2 text-xs font-bold">Reload list</button>
     </div>
     <?php endif; ?>
 

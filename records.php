@@ -484,7 +484,9 @@ $pageSubtitle = 'Manage birth, death, and marriage registry entries with search,
                             ?>
                             <?php foreach ($exportOptions as $exportKey => $exportLabel): ?>
                             <a href="<?= htmlspecialchars(recordsExportUrl($exportKey)) ?>"
-                               class="block px-3 py-2.5 font-semibold text-slate-700 hover:bg-gray-50">
+                               class="px-3 py-2.5 font-semibold text-slate-700 hover:bg-gray-50 flex items-center gap-2">
+                                <i data-lucide="upload" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                                <?= lucideSvg(['all' => 'files', 'birth' => 'baby', 'death' => 'activity', 'marriage' => 'heart'][$exportKey] ?? 'file-text', 'w-4 h-4 text-gray-400 shrink-0') ?>
                                 <?= htmlspecialchars($exportLabel) ?>
                             </a>
                             <?php endforeach; ?>
@@ -502,7 +504,8 @@ $pageSubtitle = 'Manage birth, death, and marriage registry entries with search,
                             <p class="px-4 py-2 text-[9px] font-bold text-gray-400 uppercase tracking-widest">Bulk import (CSV)</p>
                             <?php foreach ($validTypes as $t): ?>
                             <button type="button" data-import-type="<?= htmlspecialchars($t) ?>" class="w-full px-3 py-2.5 text-left font-semibold text-slate-700 hover:bg-gray-50 flex items-center gap-2">
-                                <?= lucideSvg('file-text', 'w-4 h-4 text-gray-400 shrink-0') ?>
+                                <span class="text-blue-600 text-base leading-none">+</span>
+                                <?= lucideSvg(['birth' => 'baby', 'death' => 'activity', 'marriage' => 'heart'][$t] ?? 'file-text', 'w-4 h-4 text-gray-400 shrink-0') ?>
                                 Import <?= htmlspecialchars(civilRecordTypeLabel($t)) ?> Records
                             </button>
                             <?php endforeach; ?>

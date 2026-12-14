@@ -561,8 +561,8 @@ function notifyRequestStatusSms(
     $stmt = $pdo->prepare(
         'SELECT tracking_code, first_name, middle_name, last_name,
                 requester_first_name, requester_middle_name, requester_last_name,
-                phone, document_type, status,
-                appointment_date, appointment_time, notify_sms, rejection_reason
+                phone, email, document_type, status,
+                appointment_date, appointment_time, notify_sms, notify_email, rejection_reason
          FROM document_requests WHERE id = ? LIMIT 1'
     );
     $stmt->execute([$requestId]);
@@ -595,13 +595,19 @@ function notifyRequestStatusSms(
     $visitDate = $appointment['appointment_date'] ?? $row['appointment_date'] ?? null;
     $visitTime = $appointment['appointment_time'] ?? $row['appointment_time'] ?? null;
     $visit = smsVisitShort($visitDate, $visitTime);
-    $message = smsComposeCitizenMessage([
+    $segments = [
         smsCitizenGreeting($row),
         $doc . ' ready for pickup.',
         'Code ' . $code . '.',
         $visit !== '' ? 'Visit ' . $visit . '.' : '',
         'Bring valid ID.',
-    ]);
+    ];
+    // The "Ready for pickup" email (sent at the same time) has the fees and required documents.
+    // Point to it only when that email goes out; if too long, "Bring valid ID." is trimmed first.
+    $emailSent = function_exists('citizenWantsEmailNotify') && citizenWantsEmailNotify($row);
+    $message = $emailSent
+        ? smsComposeCitizenMessage($segments, '(See confirmation email.)')
+        : smsComposeCitizenMessage($segments);
 
     return citizenSmsNotifyResult(sendCitizenSms((string) $row['phone'], $message, 'request_ready', $code));
 }

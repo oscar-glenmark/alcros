@@ -73,88 +73,174 @@ function validateDocumentRequestRelationshipInput(string $documentType, string $
  */
 function documentRequestRelationshipRequirementsBuiltin(): array
 {
-    $line = static fn (string $text): array => ['text' => $text];
+    $lines = static fn (string ...$texts): array => array_map(static fn (string $t): array => ['text' => $t], $texts);
 
     return [
         'birth' => [
             'document_owner' => [
-                'items' => [$line('Valid government-issued ID')],
+                'items' => $lines('Valid ID'),
                 'notes' => [],
             ],
             'parent' => [
-                'items' => [$line('Valid ID and proof of parent-child relationship, when needed')],
+                'items' => $lines('Valid ID', 'Proof of parent-child relationship'),
                 'notes' => [],
             ],
             'legal_spouse' => [
-                'items' => [$line('Valid ID and marriage certificate as proof of relationship')],
+                'items' => $lines('Valid ID', 'Marriage certificate as proof of relationship'),
                 'notes' => [],
             ],
             'son_daughter' => [
-                'items' => [$line('Valid ID and proof of relationship')],
+                'items' => $lines('Valid ID', 'Proof of relationship'),
                 'notes' => [],
             ],
             'other_relative' => [
-                'items' => [$line('Valid ID; request must be referred to LCRO staff to verify legal authority')],
-                'notes' => [],
+                'items' => $lines('Valid ID'),
+                'notes' => ['Request must be referred to LCRO staff to verify legal authority.'],
             ],
             'non_family_representative' => [
-                'items' => [$line('Valid ID of representative, authorization letter or SPA, and valid ID of document owner')],
+                'items' => $lines('Valid ID of representative', 'Authorization letter or SPA', 'Valid ID of document owner'),
                 'notes' => [],
             ],
         ],
         'death' => [
             'legal_spouse' => [
-                'items' => [$line('Valid ID and proof of marriage')],
+                'items' => $lines('Valid ID', 'Proof of marriage'),
                 'notes' => [],
             ],
             'parent' => [
-                'items' => [$line('Valid ID and proof of parent-child relationship')],
+                'items' => $lines('Valid ID', 'Proof of parent-child relationship'),
                 'notes' => [],
             ],
             'son_daughter' => [
-                'items' => [$line('Valid ID and proof of relationship')],
+                'items' => $lines('Valid ID', 'Proof of relationship'),
                 'notes' => [],
             ],
             'sibling' => [
-                'items' => [$line('Valid ID and notarized Affidavit of Kinship, if qualifying as nearest surviving kin')],
+                'items' => $lines('Valid ID', 'Notarized Affidavit of Kinship, if qualifying as nearest surviving kin'),
                 'notes' => [],
             ],
             'other_relative' => [
-                'items' => [$line('Valid ID and notarized Affidavit of Kinship, if qualifying as nearest surviving kin')],
+                'items' => $lines('Valid ID', 'Notarized Affidavit of Kinship, if qualifying as nearest surviving kin'),
                 'notes' => [],
             ],
             'non_family_representative' => [
-                'items' => [$line('Valid ID and documents establishing legal authority; refer to LCRO for verification')],
-                'notes' => [],
+                'items' => $lines('Valid ID', 'Documents establishing legal authority'),
+                'notes' => ['Refer to LCRO for verification.'],
             ],
         ],
         'marriage' => [
             'husband' => [
-                'items' => [$line('Valid government-issued ID')],
+                'items' => $lines('Valid ID'),
                 'notes' => [],
             ],
             'wife' => [
-                'items' => [$line('Valid government-issued ID')],
+                'items' => $lines('Valid ID'),
                 'notes' => [],
             ],
             'parent' => [
-                'items' => [$line('Valid ID and proof of relationship; verify eligibility')],
-                'notes' => [],
+                'items' => $lines('Valid ID', 'Proof of relationship'),
+                'notes' => ['Eligibility is verified by LCRO staff.'],
             ],
             'son_daughter' => [
-                'items' => [$line('Valid ID and proof of relationship; verify eligibility')],
-                'notes' => [],
+                'items' => $lines('Valid ID', 'Proof of relationship'),
+                'notes' => ['Eligibility is verified by LCRO staff.'],
             ],
             'other_relative' => [
-                'items' => [$line('Valid ID and proof of legal authority or applicable authorization')],
+                'items' => $lines('Valid ID', 'Proof of legal authority or applicable authorization'),
                 'notes' => [],
             ],
             'non_family_representative' => [
-                'items' => [$line('Valid ID of representative, authorization letter or SPA, and valid ID of document owner')],
+                'items' => $lines('Valid ID of representative', 'Authorization letter or SPA', 'Valid ID of document owner'),
                 'notes' => [],
             ],
         ],
     ];
+}
+
+/**
+ * Previous built-in texts (one line each, no notes). Saved copies that still match them exactly
+ * are switched to the new bullet lists once; wording an admin changed is never touched.
+ *
+ * @return array<string, array<string, string>>
+ */
+function documentRequestRelationshipRequirementsPreviousBuiltin(): array
+{
+    return [
+        'birth' => [
+            'document_owner'            => 'Valid government-issued ID',
+            'parent'                    => 'Valid ID and proof of parent-child relationship, when needed',
+            'legal_spouse'              => 'Valid ID and marriage certificate as proof of relationship',
+            'son_daughter'              => 'Valid ID and proof of relationship',
+            'other_relative'            => 'Valid ID; request must be referred to LCRO staff to verify legal authority',
+            'non_family_representative' => 'Valid ID of representative, authorization letter or SPA, and valid ID of document owner',
+        ],
+        'death' => [
+            'legal_spouse'              => 'Valid ID and proof of marriage',
+            'parent'                    => 'Valid ID and proof of parent-child relationship',
+            'son_daughter'              => 'Valid ID and proof of relationship',
+            'sibling'                   => 'Valid ID and notarized Affidavit of Kinship, if qualifying as nearest surviving kin',
+            'other_relative'            => 'Valid ID and notarized Affidavit of Kinship, if qualifying as nearest surviving kin',
+            'non_family_representative' => 'Valid ID and documents establishing legal authority; refer to LCRO for verification',
+        ],
+        'marriage' => [
+            'husband'                   => 'Valid government-issued ID',
+            'wife'                      => 'Valid government-issued ID',
+            'parent'                    => 'Valid ID and proof of relationship; verify eligibility',
+            'son_daughter'              => 'Valid ID and proof of relationship; verify eligibility',
+            'other_relative'            => 'Valid ID and proof of legal authority or applicable authorization',
+            'non_family_representative' => 'Valid ID of representative, authorization letter or SPA, and valid ID of document owner',
+        ],
+    ];
+}
+
+/**
+ * One-time update of the saved copy (written when Configuration is saved) to the bullet lists.
+ *
+ * @param array<string, mixed> $decoded
+ * @return array<string, mixed>
+ */
+function documentRequestRelationshipRequirementsUpgradeSaved(array $decoded): array
+{
+    $markerKey = 'document_request_relationship_requirements_v2';
+    if (getSetting($markerKey, '') === '1') {
+        return $decoded;
+    }
+
+    $previous = documentRequestRelationshipRequirementsPreviousBuiltin();
+    $builtin = documentRequestRelationshipRequirementsBuiltin();
+    $changed = false;
+
+    foreach ($previous as $docType => $byRel) {
+        foreach ($byRel as $slug => $oldText) {
+            $entry = $decoded[$docType][$slug] ?? null;
+            if (!is_array($entry)) {
+                continue; // not saved: the new defaults already apply
+            }
+            $items = isset($entry['items']) && is_array($entry['items']) ? normalizeRequirementsItems($entry['items']) : [];
+            $notes = isset($entry['notes']) && is_array($entry['notes'])
+                ? array_values(array_filter(array_map(static fn ($n): string => trim((string) $n), $entry['notes']), static fn (string $n): bool => $n !== ''))
+                : [];
+            $isOldDefault = count($items) === 1
+                && trim((string) ($items[0]['text'] ?? '')) === $oldText
+                && empty($items[0]['sub'])
+                && $notes === [];
+            if (!$isOldDefault || !isset($builtin[$docType][$slug])) {
+                continue; // admin wording: keep it
+            }
+            $decoded[$docType][$slug] = $builtin[$docType][$slug];
+            $changed = true;
+        }
+    }
+
+    if ($changed) {
+        $encoded = json_encode($decoded, JSON_UNESCAPED_UNICODE);
+        if ($encoded !== false) {
+            setSetting(documentRequestRelationshipSettingKey(), $encoded);
+        }
+    }
+    setSetting($markerKey, '1');
+
+    return $decoded;
 }
 
 /** @return array<string, array<string, array{items?: mixed, notes?: mixed}>> */
@@ -169,6 +255,7 @@ function getDocumentRequestRelationshipRequirementsRaw(): array
     if (!is_array($decoded)) {
         return [];
     }
+    $decoded = documentRequestRelationshipRequirementsUpgradeSaved($decoded);
 
     $out = [];
     foreach ($decoded as $docType => $byRel) {

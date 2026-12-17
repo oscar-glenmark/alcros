@@ -1312,6 +1312,8 @@ function purgeDocumentRequest(PDO $pdo, int $id): bool
     }
 
     deleteIdUploadFiles($row['id_front_path'] ?? null, $row['id_back_path'] ?? null);
+    require_once __DIR__ . '/requirement_uploads.php';
+    requirementUploadDeleteForOwner($pdo, REQUIREMENT_UPLOAD_OWNER_REQUEST, $id);
     $pdo->prepare('DELETE FROM document_requests WHERE id = ?')->execute([$id]);
     logActivity(staffId(), 'Request Purged', 'Permanently deleted request ' . $row['tracking_code']);
 
@@ -1414,6 +1416,8 @@ function purgeAppointment(PDO $pdo, int $id): bool
     }
 
     deleteIdUploadFiles($row['id_front_path'] ?? null, $row['id_back_path'] ?? null);
+    require_once __DIR__ . '/requirement_uploads.php';
+    requirementUploadDeleteForOwner($pdo, REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $id);
     $pdo->prepare('DELETE FROM appointments WHERE id = ?')->execute([$id]);
     logActivity(staffId(), 'Appointment Purged', 'Permanently deleted appointment ' . $row['appointment_code']);
 
@@ -8342,6 +8346,8 @@ function clearOperationalData(PDO $pdo, array $types, string $staffId): array
             foreach ($rows as $row) {
                 deleteIdUploadFiles($row['id_front_path'] ?? null, $row['id_back_path'] ?? null);
             }
+            require_once __DIR__ . '/requirement_uploads.php';
+            requirementUploadDeleteAllForType($pdo, REQUIREMENT_UPLOAD_OWNER_REQUEST);
 
             $results['document_requests'] = (int) $pdo->exec('DELETE FROM document_requests');
             if (!$clearAllQueue) {
@@ -8354,6 +8360,8 @@ function clearOperationalData(PDO $pdo, array $types, string $staffId): array
             foreach ($rows as $row) {
                 deleteIdUploadFiles($row['id_front_path'] ?? null, $row['id_back_path'] ?? null);
             }
+            require_once __DIR__ . '/requirement_uploads.php';
+            requirementUploadDeleteAllForType($pdo, REQUIREMENT_UPLOAD_OWNER_APPOINTMENT);
 
             $results['appointments'] = (int) $pdo->exec('DELETE FROM appointments');
             if (!$clearAllQueue) {

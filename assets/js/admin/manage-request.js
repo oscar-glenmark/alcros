@@ -77,6 +77,12 @@
         }
     }
 
+    function loadRequirementUploads(container, data) {
+        if (window.AlcrosRequirementUploads && data && data.id) {
+            window.AlcrosRequirementUploads.load(container, 'request', data.id, { readOnly: !!data._lockReadOnly });
+        }
+    }
+
     function renderIdFiles(container, data) {
         if (!container) return;
         if (window.AlcrosIdPreview && typeof window.AlcrosIdPreview.renderGrid === 'function') {
@@ -87,9 +93,11 @@
             if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
                 lucide.createIcons({ nodes: [container] });
             }
+            loadRequirementUploads(container, data);
             return;
         }
         container.innerHTML = '<span class="text-xs text-gray-400 italic">No ID files uploaded.</span>';
+        loadRequirementUploads(container, data);
     }
 
     function markSelectedRow(row) {
@@ -153,7 +161,10 @@
     function actionConfirmMessage(action, data) {
         var code = data.tracking_code || 'this request';
         if (action === 'verified') {
-            return 'Accept request ' + code + '? The citizen will be notified that their document is ready for pickup.';
+            var reqWarning = window.AlcrosRequirementUploads && data && data.id
+                ? window.AlcrosRequirementUploads.warningFor('request', data.id)
+                : '';
+            return reqWarning + 'Accept request ' + code + '? The citizen will be notified that their document is ready for pickup.';
         }
         if (action === 'rejected') {
             return 'Reject ' + code + '? The citizen will be notified that the request was declined.';

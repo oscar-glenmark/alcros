@@ -125,7 +125,7 @@ function citizenCancelDocumentRequest(PDO $pdo, string $trackingCode): array
         return ['ok' => false, 'error' => 'Unable to cancel this request. Its status may have changed - refresh and try again.'];
     }
 
-    logActivity('citizen', 'Request Cancelled', $trackingCode . ' - applicant cancelled online');
+    logActivity(null, 'Request Cancelled', $trackingCode . ' - applicant cancelled online');
 
     return ['ok' => true];
 }
@@ -162,7 +162,7 @@ function citizenCancelAppointment(PDO $pdo, string $appointmentCode): array
         return ['ok' => false, 'error' => 'Unable to cancel this appointment. Its status may have changed - refresh and try again.'];
     }
 
-    logActivity('citizen', 'Appointment Cancelled', $appointmentCode . ' - applicant cancelled online');
+    logActivity(null, 'Appointment Cancelled', $appointmentCode . ' - applicant cancelled online');
 
     return ['ok' => true];
 }
@@ -202,6 +202,13 @@ function buildPublicRequestTrackPayload(PDO $pdo, string $code): array
         ? publicCancelledRequestStatusMessage($reason)
         : publicRequestStatusMessage($status, $appointment, false, $reason);
 
+    require_once __DIR__ . '/requirement_uploads.php';
+    $reupload = requirementUploadTrackInfo($pdo, (string) $request['tracking_code']);
+    $revision = publicTrackingRevision($request, $appointment);
+    if ($reupload !== null) {
+        $revision = sha1($revision . '|reupload|' . $reupload['count']);
+    }
+
     return [
         'found'                 => true,
         'request'               => $tracking,
@@ -215,13 +222,14 @@ function buildPublicRequestTrackPayload(PDO $pdo, string $code): array
         'status_steps'          => $statusSteps,
         'step_labels'           => array_map('requestStatusLabel', $statusSteps),
         'updated_at'            => $request['updated_at'],
-        'revision'              => publicTrackingRevision($request, $appointment),
+        'revision'              => $revision,
         'appointment_status'    => $appointment['status'] ?? null,
         'appointment_confirmed' => ($appointment['status'] ?? '') === 'confirmed',
         'can_cancel'            => documentRequestAllowsCitizenCancel($request),
         'cancel_type'           => 'request',
         'cancel_label'          => 'Cancel Request',
         'status_tone'           => publicTrackStatusTone($status, $reason, true),
+        'reupload'              => $reupload,
     ];
 }
 
@@ -250,6 +258,8 @@ function buildPublicAppointmentTrackPayload(PDO $pdo, string $code): array
 
     $updatedAt = $appointment['updated_at'] ?? $appointment['created_at'];
     $reason = $appointment['rejection_reason'] ?? null;
+    require_once __DIR__ . '/requirement_uploads.php';
+    $reupload = requirementUploadTrackInfo($pdo, (string) $appointment['appointment_code']);
 
     return [
         'found'          => true,
@@ -269,10 +279,12 @@ function buildPublicAppointmentTrackPayload(PDO $pdo, string $code): array
             . '|' . (string) ($appointment['appointment_time'] ?? '')
             . '|' . (string) $updatedAt
             . '|' . (string) ($appointment['rejection_reason'] ?? '')
+            . ($reupload !== null ? '|reupload|' . $reupload['count'] : '')
         ),
         'can_cancel'     => appointmentAllowsCitizenCancel($appointment),
         'cancel_type'    => 'appointment',
         'cancel_label'   => 'Cancel Appointment',
         'status_tone'    => publicTrackStatusTone((string) $appointment['status'], $reason, false),
+        'reupload'       => $reupload,
     ];
 }

@@ -49,6 +49,8 @@ function getOfficeRequirementsConfigRaw(): array
         return [];
     }
 
+    $decoded = officeRequirementsUpgradeSupplementalReport($decoded);
+
     $out = [];
     foreach ($decoded as $key => $entry) {
         if (!is_string($key) || !is_array($entry)) {
@@ -58,6 +60,54 @@ function getOfficeRequirementsConfigRaw(): array
     }
 
     return $out;
+}
+
+/**
+ * One-time: drop a saved Supplemental Report entry that still equals the old built-in text (the R.A. 10172 list),
+ * so the official omitted-entry requirements show. Admin-edited wording is kept.
+ *
+ * @param array<string, mixed> $decoded
+ * @return array<string, mixed>
+ */
+function officeRequirementsUpgradeSupplementalReport(array $decoded): array
+{
+    $markerKey = 'office_requirements_supplemental_v2';
+    if (getSetting($markerKey, '') === '1') {
+        return $decoded;
+    }
+
+    officeRequirementsEnsureBuiltinLoaded();
+    $entry = $decoded['supplemental-report'] ?? null;
+    if (is_array($entry) && function_exists('supplementalReportPreviousBuiltin')) {
+        $old = supplementalReportPreviousBuiltin();
+        $items = isset($entry['items']) && is_array($entry['items']) ? normalizeRequirementsItems($entry['items']) : [];
+        $itemTexts = [];
+        $hasSub = false;
+        foreach ($items as $item) {
+            $itemTexts[] = trim((string) ($item['text'] ?? ''));
+            if (!empty($item['sub'])) {
+                $hasSub = true;
+            }
+        }
+        $notes = isset($entry['notes']) && is_array($entry['notes'])
+            ? array_values(array_filter(array_map(static fn ($n): string => trim((string) $n), $entry['notes']), static fn (string $n): bool => $n !== ''))
+            : [];
+        $isOldDefault = trim((string) ($entry['subtitle'] ?? '')) === $old['subtitle']
+            && trim((string) ($entry['lead'] ?? '')) === $old['lead']
+            && !$hasSub
+            && $itemTexts === $old['items']
+            && $notes === $old['notes'];
+        if ($isOldDefault) {
+            unset($decoded['supplemental-report']);
+            $encoded = json_encode($decoded, JSON_UNESCAPED_UNICODE);
+            if ($encoded !== false) {
+                setSetting(officeRequirementsSettingKey(), $encoded);
+            }
+        }
+    }
+    setSetting($markerKey, '1');
+
+    return $decoded;
 }
 
 /**

@@ -150,6 +150,20 @@
                 '</div>';
         }
 
+        var reuploadBlock = '';
+        var reup = data.reupload;
+        if (reup && reup.count > 0 && reup.url) {
+            var labels = Array.isArray(reup.labels) ? reup.labels : [];
+            reuploadBlock =
+                '<div class="track-floating-reupload mb-4">' +
+                '<p class="track-floating-reupload__title">Please re-upload ' + reup.count + ' document' + (reup.count === 1 ? '' : 's') + '</p>' +
+                (labels.length ? '<ul class="track-floating-reupload__list">' + labels.map(function (label) {
+                    return '<li>' + escapeHtml(label) + '</li>';
+                }).join('') + '</ul>' : '') +
+                '<a href="' + escapeHtml(reup.url) + '" class="track-floating-reupload__btn">Re-upload documents</a>' +
+                '</div>';
+        }
+
         var statusMsg = String(data.status_message || '').trim();
         var statusMessageBlock = statusTone === 'success' || statusMsg === ''
             ? ''
@@ -164,6 +178,7 @@
             '<div id="track-status-badge">' + (data.status_html || '') + '</div></div>' +
             statusMessageBlock +
             '<div class="space-y-2 text-sm mb-4 text-slate-700">' + details + '</div>' +
+            reuploadBlock +
             cancelBlock +
             footerNote +
             renderProgress(data.step_labels, data.current_idx, hideProgress) +

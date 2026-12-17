@@ -75,6 +75,12 @@
         }
         }
 
+        function loadRequirementUploads(container, data) {
+            if (window.AlcrosRequirementUploads && data && data.id) {
+                window.AlcrosRequirementUploads.load(container, 'appointment', data.id, { readOnly: !!data._lockReadOnly });
+            }
+        }
+
         function renderIdFiles(container, data) {
             if (!container) return;
             if (window.AlcrosIdPreview && typeof window.AlcrosIdPreview.renderGrid === 'function') {
@@ -85,9 +91,11 @@
                 if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
                     lucide.createIcons({ nodes: [container] });
                 }
+                loadRequirementUploads(container, data);
                 return;
             }
             container.innerHTML = '<span class="text-xs text-gray-400 italic">No ID files uploaded.</span>';
+            loadRequirementUploads(container, data);
         }
 
     function markSelectedRow(row) {
@@ -147,7 +155,10 @@
     function actionConfirmMessage(action, data) {
         var code = data.appointment_code || 'this appointment';
         if (action === 'confirmed') {
-            return 'Confirm appointment ' + code + '? The citizen will be notified of the confirmed visit.';
+            var reqWarning = window.AlcrosRequirementUploads && data && data.id
+                ? window.AlcrosRequirementUploads.warningFor('appointment', data.id)
+                : '';
+            return reqWarning + 'Confirm appointment ' + code + '? The citizen will be notified of the confirmed visit.';
         }
         if (action === 'completed') {
             return 'Mark ' + code + ' as completed? Use this when the citizen was served.';

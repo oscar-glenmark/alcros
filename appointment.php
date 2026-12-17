@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/appointment_follow_up.php';
 require_once __DIR__ . '/includes/scripts.php';
 require_once __DIR__ . '/includes/staff_id_lightbox.php';
 require_once __DIR__ . '/includes/staff_resource_locks.php';
+require_once __DIR__ . '/includes/requirement_uploads.php';
 requireStaffLogin();
 requirePageAccess('appointment.php');
 releaseSessionLock();
@@ -424,6 +425,7 @@ $showBulkActions = !$isFollowUpsView && $isRecentlyDeletedView;
 $showVisitLateNoShowColumn = $filterStatus === 'confirmed';
 
 $appointments = [];
+$appointmentReqUploadSummaries = [];
 $appointmentLockMap = [];
 $resultCount = 0;
 
@@ -489,6 +491,7 @@ if ($isSearchMode) {
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $appointments = $stmt->fetchAll();
+$appointmentReqUploadSummaries = requirementUploadSummariesForAppointments($pdo, $appointments);
 $appointmentLockMap = fetchStaffResourceLocksMap(
     $pdo,
     STAFF_LOCK_TYPE_APPOINTMENT,
@@ -826,7 +829,7 @@ $pageHeaderMeta = $awaitingAllDates
                                 <p class="manage-citizen-name"><?= htmlspecialchars(personNameFromRow($ap)) ?></p>
                                 <p class="manage-citizen-meta"><?= htmlspecialchars($ap['phone'] ?: 'No phone on file') ?></p>
                             </td>
-                            <td class="manage-col-service"><span class="manage-doc-type"><?= htmlspecialchars(appointmentServiceLabel($ap['service_type'])) ?></span></td>
+                            <td class="manage-col-service"><span class="manage-doc-type"><?= htmlspecialchars(appointmentServiceLabel($ap['service_type'])) ?></span><?= requirementUploadBadgeHtml($appointmentReqUploadSummaries[(int) $ap['id']] ?? null, 'appointment', (int) $ap['id']) ?></td>
                             <?php if ($isSearchMode): ?>
                             <td><span class="manage-date"><?= htmlspecialchars(formatDateEmailDisplay($ap['appointment_date'])) ?></span></td>
                             <?php endif; ?>
@@ -1112,6 +1115,7 @@ $pageHeaderMeta = $awaitingAllDates
     <?= actionResultScript($flash) ?>
     <?= scriptTag('core/staff-id-view.js') ?>
     <?= scriptTag('admin/id-preview.js') ?>
+    <?= scriptTag('admin/requirement-uploads.js') ?>
     <?= scriptTag('core/page-config.js') ?>
     <?= scriptTag('core/admin-search.js') ?>
     <?= scriptTag('core/manage-list-search.js') ?>

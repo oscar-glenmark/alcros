@@ -66,26 +66,18 @@ function appointmentServiceRequirementsBuiltinSpecs(): array
         ],
         'supplemental-report' => [
             'title'    => 'Supplemental Report',
-            'subtitle' => 'Requirements for R.A. 10172',
-            'lead'     => 'Petition for correction of sex and/or day or month in the date of birth.',
+            'subtitle' => 'Omitted entries in a civil registry record',
+            'lead'     => 'For entries that were left blank when the record was registered. Wrong entries need a correction petition (R.A. 9048 / R.A. 10172) instead.',
             'items'    => [
-                ['text' => 'Birth certificate from PSA'],
-                ['text' => 'Earliest school record or earliest school documents'],
-                ['text' => 'Medical records / affidavit of non-confinement'],
-                ['text' => 'Baptismal certificate and other documents issued by religious authorities'],
-                ['text' => 'NBI clearance'],
-                ['text' => 'Police clearance'],
-                ['text' => 'Barangay clearance'],
-                ['text' => 'Certificate of employment / affidavit of non-employment'],
-                ['text' => 'Publication'],
-                [
-                    'text' => 'Medical certification issued by an accredited government physician that the petitioner has not undergone sex change or sex transplant (for petition for correction of sex)',
-                ],
-                [
-                    'text' => 'Certification from the C/MCR that the medical certification issued by the accredited government physician is authentic',
-                ],
+                ['text' => 'Affidavit for supplemental report, stating the omitted entries and the reason they were not reported'],
+                ['text' => 'Certified copy (PSA or LCRO) of the record with the omitted entry'],
+                ['text' => 'Supporting document showing the correct information (e.g. baptismal certificate, school record, marriage certificate of parents)'],
+                ['text' => 'Valid ID of the person filing'],
             ],
-            'notes' => ['Processing fee: PHP 100.00'],
+            'notes' => [
+                'Up to two (2) omitted entries per supplemental report at the LCRO; more than two are referred to the PSA.',
+                'Processing fee: PHP 100.00',
+            ],
         ],
         'request-psa-documents' => [
             'title'    => 'Request PSA Documents',
@@ -317,4 +309,32 @@ function renderAppointmentServiceRequirementsHtml(string $slug): string
     }
 
     return $html;
+}
+
+/**
+ * Supplemental Report text shipped before the official omitted-entry requirements (it showed the R.A. 10172 list).
+ * Used once to replace a saved copy that still equals it; admin-edited wording is kept.
+ *
+ * @return array{subtitle: string, lead: string, items: list<string>, notes: list<string>}
+ */
+function supplementalReportPreviousBuiltin(): array
+{
+    return [
+        'subtitle' => 'Requirements for R.A. 10172',
+        'lead'     => 'Petition for correction of sex and/or day or month in the date of birth.',
+        'items'    => [
+            'Birth certificate from PSA',
+            'Earliest school record or earliest school documents',
+            'Medical records / affidavit of non-confinement',
+            'Baptismal certificate and other documents issued by religious authorities',
+            'NBI clearance',
+            'Police clearance',
+            'Barangay clearance',
+            'Certificate of employment / affidavit of non-employment',
+            'Publication',
+            'Medical certification issued by an accredited government physician that the petitioner has not undergone sex change or sex transplant (for petition for correction of sex)',
+            'Certification from the C/MCR that the medical certification issued by the accredited government physician is authentic',
+        ],
+        'notes'    => ['Processing fee: PHP 100.00'],
+    ];
 }

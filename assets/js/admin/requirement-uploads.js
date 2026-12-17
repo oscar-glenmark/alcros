@@ -1,0 +1,329 @@
+(function (global) {
+    'use strict';
+
+    var API = 'api/requirement_uploads.php';
+    var cache = {};
+    var QUICK_REASONS = ['Blurry or unreadable', 'Wrong document', 'Incomplete or cut off', 'Expired', 'Name does not match'];
+
+    function esc(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function authToken() {
+        try {
+            return sessionStorage.getItem('alcros_auth') || '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function getUrl(context, id) {
+        var params = { context: context, id: String(id) };
+        if (global.AlcrosPoll && typeof global.AlcrosPoll.buildUrl === 'function') {
+            return global.AlcrosPoll.buildUrl(API, params);
+        }
+        var url = API + '?context=' + encodeURIComponent(context) + '&id=' + encodeURIComponent(id);
+        var token = authToken();
+        return token ? url + '&alcros_auth=' + encodeURIComponent(token) : url;
+    }
+
+    function cacheKey(context, id) {
+        return context + ':' + id;
+    }
+
+    function previewUrl(url) {
+        if (global.AlcrosIdPreview && typeof global.AlcrosIdPreview.resolveUrl === 'function') {
+            return global.AlcrosIdPreview.resolveUrl(url);
+        }
+        return url;
+    }
+
+    function statusBadge(item) {
+        var map = {
+            accepted: ['Accepted', 'is-accepted'],
+            reupload: ['Needs re-upload', 'is-reupload'],
+            missing: ['Not uploaded', 'is-missing'],
+            pending: ['Not reviewed', 'is-pending']
+        };
+        var s = map[item.status] || map.pending;
+        return '<span class="admin-req-uploads__badge ' + s[1] + '">' + s[0] + '</span>';
+    }
+
+    function thumb(item) {
+        if (!item.url) {
+            return '<div class="admin-req-uploads__thumb admin-req-uploads__thumb--empty">No file</div>';
+        }
+        var src = previewUrl(item.url);
+        var isPdf = /\.pdf(?=[&#]|$)/i.test(String(item.url));
+        var open = ' data-staff-id-open data-staff-id-src="' + esc(src) + '" data-staff-id-label="' + esc(item.label) + '"' + (isPdf ? ' data-staff-id-pdf="1"' : '');
+        if (isPdf) {
+            return '<a href="#" class="admin-req-uploads__thumb admin-req-uploads__thumb--pdf"' + open + ' title="View full size">' +
+                '<i data-lucide="file-text" class="w-6 h-6"></i><span>PDF</span></a>';
+        }
+        return '<a href="#" class="admin-req-uploads__thumb"' + open + ' title="View full size">' +
+            '<img src="' + esc(src) + '" alt="' + esc(item.label) + '" loading="lazy" decoding="async" draggable="false"></a>';
+    }
+
+    function itemHtml(item, readOnly) {
+        var tag = item.required
+            ? '<span class="admin-req-uploads__tag is-required">Required</span>'
+            : '<span class="admin-req-uploads__tag">Optional</span>';
+        var note = item.status === 'reupload' && item.note
+            ? '<p class="admin-req-uploads__note">Reason: ' + esc(item.note) + '</p>'
+            : '';
+        if (item.status === 'reupload') {
+            note += '<p class="admin-req-uploads__sent">' +
+                (item.notified_at ? 'Citizen notified ' + esc(item.notified_at) : 'Citizen not notified yet') + '</p>';
+        }
+        var fresh = item.reuploaded
+            ? ' <span class="admin-req-uploads__badge is-reuploaded">Re-uploaded by citizen</span>'
+            : '';
+        var actions = '';
+        if (!readOnly && item.url) {
+            actions = '<div class="admin-req-uploads__actions">' +
+                (item.status !== 'accepted'
+                    ? '<button type="button" class="admin-req-uploads__btn is-accept" data-req-review="accepted" data-req-id="' + item.id + '">Accept</button>'
+                    : '') +
+                (item.status !== 'reupload'
+                    ? '<button type="button" class="admin-req-uploads__btn is-reupload" data-req-review="reupload" data-req-id="' + item.id + '">Needs re-upload</button>'
+                    : '') +
+                (item.status === 'accepted' || item.status === 'reupload'
+                    ? '<button type="button" class="admin-req-uploads__btn" data-req-review="pending" data-req-id="' + item.id + '">Undo</button>'
+                    : '') +
+                '</div>';
+        }
+        return '<li class="admin-req-uploads__item is-' + esc(item.status) + '">' +
+            thumb(item) +
+            '<div class="admin-req-uploads__info">' +
+            '<p class="admin-req-uploads__label">' + esc(item.label) + ' ' + tag + '</p>' +
+            '<p class="admin-req-uploads__meta">' + statusBadge(item) + fresh + '</p>' +
+            note + actions +
+            '</div></li>';
+    }
+
+    function render(section, payload, readOnly) {
+        var items = (payload && payload.items) || [];
+        if (!items.length) {
+            section.innerHTML = '';
+            section.classList.add('hidden');
+            return;
+        }
+        var s = payload.summary || {};
+        var required = s.required || 0;
+        var acceptedRequired = required - (s.required_open || 0);
+        var pct = required ? Math.round((acceptedRequired / required) * 100) : 100;
+        var progress = required
+            ? acceptedRequired + ' of ' + required + ' required accepted'
+            : (s.accepted || 0) + ' of ' + items.length + ' accepted';
+
+        var notifyBar = '';
+        if (!readOnly && payload.can_notify && (s.reupload || 0) > 0) {
+            var unsent = s.reupload_unnotified || 0;
+            notifyBar = '<div class="admin-req-uploads__notify">' +
+                '<span>' + (unsent
+                    ? unsent + ' document' + (unsent === 1 ? '' : 's') + ' marked for re-upload. The citizen has not been told yet.'
+                    : 'The citizen was sent the re-upload request.') + '</span>' +
+                '<button type="button" class="admin-req-uploads__btn ' + (unsent ? 'is-reupload' : '') + '" data-req-notify>' +
+                (unsent ? 'Send re-upload request' : 'Send again') + '</button>' +
+                '</div>';
+        }
+
+        section.classList.remove('hidden');
+        section.innerHTML =
+            '<div class="admin-req-uploads__head">' +
+            '<span class="admin-req-uploads__title">Requirement documents</span>' +
+            '<span class="admin-req-uploads__progress">' + esc(progress) + '</span>' +
+            '</div>' +
+            '<div class="admin-req-uploads__bar"><span style="width:' + pct + '%"></span></div>' +
+            notifyBar +
+            '<ul class="admin-req-uploads__list">' + items.map(function (item) { return itemHtml(item, readOnly); }).join('') + '</ul>';
+
+        if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+            lucide.createIcons({ nodes: [section] });
+        }
+    }
+
+    function ensureSection(container) {
+        var section = container.querySelector(':scope > .admin-req-uploads');
+        if (!section) {
+            section = document.createElement('div');
+            section.className = 'admin-req-uploads hidden';
+            container.appendChild(section);
+        }
+        return section;
+    }
+
+    function load(container, context, id, options) {
+        if (!container || !context || !id) return;
+        options = options || {};
+        var section = ensureSection(container);
+        var token = String(Date.now()) + Math.random();
+        section.setAttribute('data-req-token', token);
+        section.setAttribute('data-req-context', context);
+        section.setAttribute('data-req-owner', String(id));
+        section.setAttribute('data-req-readonly', options.readOnly ? '1' : '0');
+
+        var key = cacheKey(context, id);
+        if (cache[key]) {
+            render(section, cache[key], !!options.readOnly);
+        }
+
+        fetch(getUrl(context, id), { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (data) {
+                if (!data || data.ok === false) return;
+                cache[key] = data;
+                if (section.getAttribute('data-req-token') !== token || !section.isConnected) return;
+                render(section, data, !!options.readOnly);
+            })
+            .catch(function () { /* keep the ID previews usable when this fails */ });
+    }
+
+    function csrfToken() {
+        var el = document.querySelector('#requestActionAuthFields input[name="csrf_token"], #appointmentActionAuthFields input[name="csrf_token"], input[name="csrf_token"]');
+        return el ? el.value : '';
+    }
+
+    var BADGE_TONES = ['is-reupload', 'is-reuploaded', 'is-accepted', 'is-pending'];
+
+    /** Keep the list row badge in step after a review. */
+    function updateRowBadge(context, id, badge) {
+        var nodes = document.querySelectorAll('[data-req-badge-for="' + context + ':' + id + '"]');
+        Array.prototype.forEach.call(nodes, function (el) {
+            BADGE_TONES.forEach(function (c) { el.classList.remove(c); });
+            if (!badge) {
+                el.textContent = '';
+                el.classList.add('hidden');
+                return;
+            }
+            el.textContent = badge.label;
+            el.classList.remove('hidden');
+            el.classList.add('is-' + badge.tone);
+        });
+    }
+
+    function showResult(type, message) {
+        if (global.AlcrosActionResult && typeof global.AlcrosActionResult.show === 'function') {
+            global.AlcrosActionResult.show(type, message);
+        } else if (type === 'error') {
+            global.alert(message);
+        }
+    }
+
+    function postReview(section, uploadId, status, note) {
+        return postFields(section, { upload_id: String(uploadId), status: status, note: note || '' });
+    }
+
+    function postFields(section, fields) {
+        var context = section.getAttribute('data-req-context');
+        var id = section.getAttribute('data-req-owner');
+        var fd = new FormData();
+        fd.set('context', context);
+        fd.set('id', id);
+        Object.keys(fields).forEach(function (k) { fd.set(k, fields[k]); });
+        if (global.AlcrosStaffLocks && typeof global.AlcrosStaffLocks.syncStaffPostAuth === 'function') {
+            global.AlcrosStaffLocks.syncStaffPostAuth(fd);
+        } else {
+            fd.set('csrf_token', csrfToken());
+            if (authToken()) fd.set('alcros_auth', authToken());
+        }
+
+        section.classList.add('is-busy');
+        return fetch(API, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        })
+            .then(function (res) {
+                return res.json().catch(function () { return { ok: false, error: 'Could not save. Please try again.' }; });
+            })
+            .then(function (data) {
+                section.classList.remove('is-busy');
+                if (!data || data.ok === false) {
+                    showResult('error', (data && (data.error || data.message)) || 'Could not save. Please try again.');
+                    return;
+                }
+                cache[cacheKey(context, id)] = data;
+                updateRowBadge(context, id, data.badge || null);
+                if (section.isConnected) {
+                    render(section, data, section.getAttribute('data-req-readonly') === '1');
+                }
+                if (data.notice) {
+                    showResult(data.notice.ok ? 'success' : 'error', data.notice.message);
+                }
+            })
+            .catch(function () {
+                section.classList.remove('is-busy');
+                showResult('error', 'Could not save. Please check your connection and try again.');
+            });
+    }
+
+    function askReason() {
+        var msg = 'Why does this document need to be uploaded again? Common reasons: ' + QUICK_REASONS.join(', ') + '.';
+        if (global.AlcrosConfirm && typeof global.AlcrosConfirm.askWithReason === 'function') {
+            return global.AlcrosConfirm.askWithReason(msg, {
+                label: 'Reason for re-upload',
+                placeholder: QUICK_REASONS[0],
+                okLabel: 'Save'
+            });
+        }
+        var reason = global.prompt(msg, QUICK_REASONS[0]);
+        return Promise.resolve(reason ? String(reason).trim() : '');
+    }
+
+    document.addEventListener('click', function (e) {
+        var notifyBtn = e.target.closest('[data-req-notify]');
+        if (notifyBtn) {
+            var notifySection = notifyBtn.closest('.admin-req-uploads');
+            if (!notifySection || notifySection.classList.contains('is-busy')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            var ask = 'Send the citizen an email (and SMS if they opted in) listing the documents to upload again, with a re-upload link?';
+            var confirmed = global.AlcrosConfirm && typeof global.AlcrosConfirm.ask === 'function'
+                ? global.AlcrosConfirm.ask(ask, { okLabel: 'Send' })
+                : Promise.resolve(global.confirm(ask));
+            Promise.resolve(confirmed).then(function (ok) {
+                if (ok) postFields(notifySection, { action: 'notify' });
+            });
+            return;
+        }
+
+        var btn = e.target.closest('[data-req-review]');
+        if (!btn) return;
+        var section = btn.closest('.admin-req-uploads');
+        if (!section || section.classList.contains('is-busy')) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        var status = btn.getAttribute('data-req-review');
+        var uploadId = btn.getAttribute('data-req-id');
+        if (status === 'reupload') {
+            askReason().then(function (reason) {
+                if (!reason) return;
+                postReview(section, uploadId, status, reason);
+            });
+            return;
+        }
+        postReview(section, uploadId, status, '');
+    });
+
+    /** Text to prepend to an accept/confirm prompt when required documents are not all accepted. */
+    function warningFor(context, id) {
+        var data = cache[cacheKey(context, id)];
+        if (!data || !data.summary) return '';
+        var open = data.summary.required_open || 0;
+        if (!open) return '';
+        return 'Note: ' + open + ' required document' + (open === 1 ? ' is' : 's are') +
+            ' missing or not yet accepted. ';
+    }
+
+    global.AlcrosRequirementUploads = {
+        load: load,
+        warningFor: warningFor
+    };
+})(window);

@@ -5,6 +5,7 @@
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/document_request_relationship_requirements.php';
+require_once __DIR__ . '/includes/requirement_uploads.php';
 require_once __DIR__ . '/includes/scripts.php';
 
 if (isMaintenanceMode() || !arePublicRequestsAllowed()) {
@@ -308,21 +309,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
                 if (!empty($_FILES['id_back']['name']) && $backPath === null) {
                     $error = 'An error occurred. Invalid valid ID (back). Use JPG, PNG, WEBP, or PDF.';
                 } else {
-                    $draft['email']           = $email;
-                    $draft['email_verified']  = 1;
-                    $draft['purpose']         = $purpose;
-                    $draft['phone']           = $phone;
-                    $draft['privacy_agreed']  = 1;
-                    $draft['notify_email']    = 1;
-                    $draft['notify_sms']      = $notifySms ? 1 : 0;
                     if ($frontPath) {
                         $draft['id_front_path'] = $frontPath;
                     }
                     if ($backPath) {
                         $draft['id_back_path'] = $backPath;
                     }
-                    header('Location: request.php?step=' . $appointmentStep);
-                    exit;
+                    $reqItems = requirementUploadCertificateChecklist(
+                        (string) ($draft['document_type'] ?? ''),
+                        (string) ($draft['requester_relationship'] ?? '')
+                    );
+                    $previousReqUploads = requirementUploadDraftPaths($draft);
+                    $reqSave = requirementUploadSavePosted($reqItems, $previousReqUploads);
+                    if ($reqSave['error'] !== null) {
+                        $error = $reqSave['error'];
+                    } else {
+                        foreach ($reqSave['paths'] as $reqKey => $reqPath) {
+                            if (!empty($previousReqUploads[$reqKey]) && $previousReqUploads[$reqKey] !== $reqPath) {
+                                deleteIdUploadFiles((string) $previousReqUploads[$reqKey]);
+                            }
+                        }
+                        $draft['req_uploads']     = array_merge($previousReqUploads, $reqSave['paths']);
+                        $draft['req_uploads_ctx'] = requirementUploadDraftContext($draft);
+                        $draft['email']           = $email;
+                        $draft['email_verified']  = 1;
+                        $draft['purpose']         = $purpose;
+                        $draft['phone']           = $phone;
+                        $draft['privacy_agreed']  = 1;
+                        $draft['notify_email']    = 1;
+                        $draft['notify_sms']      = $notifySms ? 1 : 0;
+                        header('Location: request.php?step=' . $appointmentStep);
+                        exit;
+                    }
                 }
             }
         }
@@ -342,6 +360,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             $error = 'An error occurred. Please upload the required valid ID (front side). Go back to Requirements.';
         } elseif (empty($draft['id_back_path'])) {
             $error = 'An error occurred. Please upload the required valid ID (back side). Go back to Requirements.';
+        } elseif (($missingReqUpload = requirementUploadMissingRequired(
+            requirementUploadCertificateChecklist(
+                (string) ($draft['document_type'] ?? ''),
+                (string) ($draft['requester_relationship'] ?? '')
+            ),
+            requirementUploadDraftPaths($draft)
+        )) !== null) {
+            $error = 'Please upload the required document: ' . $missingReqUpload . '. Go back to Requirements.';
         } elseif (($relError = validateDocumentRequestRelationshipInput(
             (string) ($draft['document_type'] ?? ''),
             (string) ($draft['requester_relationship'] ?? '')
@@ -356,6 +382,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             try {
                 $pdo = getDB();
                 ensureCitizenNotifyColumns($pdo);
+                $submitReqItems = requirementUploadCertificateChecklist(
+                    (string) ($draft['document_type'] ?? ''),
+                    (string) ($draft['requester_relationship'] ?? '')
+                );
+                if ($submitReqItems !== []) {
+                    ensureRequirementUploadsTable($pdo);
+                }
 
                 if (!acquireAppointmentDayLock($pdo, $appointmentDate, 10, 'certificate')) {
                     $error = 'This date is busy with other bookings. Please try again in a moment.';
@@ -440,6 +473,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
                         ]);
 
                         $requestId = (int) $pdo->lastInsertId();
+                        requirementUploadInsertRows(
+                            $pdo,
+                            REQUIREMENT_UPLOAD_OWNER_REQUEST,
+                            $requestId,
+                            $submitReqItems,
+                            requirementUploadDraftPaths($draft)
+                        );
                         $pdo->commit();
 
                         $notifyPayload = array_merge($draft, [
@@ -926,6 +966,19 @@ $requestDocumentLabel = !empty($draft['document_type'])
                         </label>
                     </div>
                 </div>
+                <?php
+                $reqUploadItems = requirementUploadCertificateChecklist(
+                    (string) ($draft['document_type'] ?? ''),
+                    (string) ($draft['requester_relationship'] ?? '')
+                );
+                if ($reqUploadItems !== []):
+                ?>
+                <div data-req-uploads-root>
+                    <label class="text-[11px] font-bold text-gray-700 mb-1 block">Supporting Documents</label>
+                    <p class="text-[10px] text-gray-500 mb-3">Upload a clear photo or scan of each document so staff can check them before your visit. Bring the originals when you visit.</p>
+                    <?= renderRequirementUploadCards($reqUploadItems, 'cert', requirementUploadDraftPaths($draft)) ?>
+                </div>
+                <?php endif; ?>
                 <div class="citizen-form-actions">
                     <a href="request.php?step=<?= (int) $identBackStep ?>" class="back-home back-home--step">
                         <i data-lucide="chevron-left" class="back-home__icon w-4 h-4"></i>
@@ -1008,6 +1061,9 @@ $requestDocumentLabel = !empty($draft['document_type'])
     ], 'request-relationship-config') ?>
     <?= scriptTag('core/page-config.js') ?>
     <?= scriptTag('public/request-relationship.js') ?>
+    <?php endif; ?>
+    <?php if ($showRequirements): ?>
+    <?= scriptTag('public/requirement-uploads.js') ?>
     <?php endif; ?>
     <?php require __DIR__ . '/includes/citizen_mobile_tabbar.php'; ?>
     <?php require __DIR__ . '/includes/track_floating.php'; ?>

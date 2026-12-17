@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/scripts.php';
 require_once __DIR__ . '/includes/staff_id_lightbox.php';
 require_once __DIR__ . '/includes/printing.php';
 require_once __DIR__ . '/includes/staff_resource_locks.php';
+require_once __DIR__ . '/includes/requirement_uploads.php';
 requireStaffLogin();
 requirePageAccess('manage_request.php');
 releaseSessionLock();
@@ -234,6 +235,11 @@ $showDateNav = $usesVisitDate;
 $prevDate = date('Y-m-d', strtotime($viewDate . ' -1 day'));
 $nextDate = date('Y-m-d', strtotime($viewDate . ' +1 day'));
 $requests = fetchManageRequestsList($pdo, $filters);
+$requestReqUploadSummaries = requirementUploadSummariesFor(
+    $pdo,
+    REQUIREMENT_UPLOAD_OWNER_REQUEST,
+    array_map(static fn (array $row): int => (int) ($row['id'] ?? 0), $requests)
+);
 $requestLockMap = fetchStaffResourceLocksMap(
     $pdo,
     STAFF_LOCK_TYPE_REQUEST,
@@ -517,7 +523,7 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
                             <td class="manage-col-record-name">
                                 <p class="manage-citizen-name"><?= htmlspecialchars(documentRequestNameOnRecord($req)) ?></p>
                             </td>
-                            <td class="manage-col-certificate"><span class="manage-doc-type"><?= htmlspecialchars(documentTypeLabel($req['document_type'])) ?></span></td>
+                            <td class="manage-col-certificate"><span class="manage-doc-type"><?= htmlspecialchars(documentTypeLabel($req['document_type'])) ?></span><?= requirementUploadBadgeHtml($requestReqUploadSummaries[(int) $req['id']] ?? null, 'request', (int) $req['id']) ?></td>
                             <td class="manage-col-visit"><?= manageTableDateTimeHtml($req['appointment_date'] ?? null, $req['appointment_time'] ?? null) ?></td>
                             <?php if ($isRecentlyDeletedView): ?>
                             <td class="manage-col-submitted"><?= !empty($req['deleted_at']) ? manageTableDateTimeHtml($req['deleted_at']) : manageTableDateTimeHtml(null) ?></td>
@@ -772,6 +778,7 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
     <?= actionResultScript($flash) ?>
     <?= scriptTag('core/staff-id-view.js') ?>
     <?= scriptTag('admin/id-preview.js') ?>
+    <?= scriptTag('admin/requirement-uploads.js') ?>
     <?= scriptTag('core/page-config.js') ?>
     <?= scriptTag('core/admin-search.js') ?>
     <?= scriptTag('core/manage-list-search.js') ?>

@@ -9,6 +9,10 @@
 
     function idUploadErrorMessage(el, detail) {
         var side = idUploadSideName(el);
+        var uploadLabel = el && el.getAttribute ? el.getAttribute('data-upload-label') : '';
+        if (!detail && uploadLabel) {
+            return 'An error occurred. Please upload the required document: ' + uploadLabel + '.';
+        }
         if (detail) {
             return 'An error occurred. ' + detail;
         }
@@ -131,7 +135,7 @@
             if (fieldMeetsRequirement(el)) return;
 
             ok = false;
-            var label = labels[el.name] || labels[el.id] || 'This field';
+            var label = labels[el.name] || labels[el.id] || el.getAttribute('data-upload-label') || 'This field';
             if (el.type === 'file' && (el.name === 'id_front' || el.name === 'id_back')) {
                 setFieldError(el, idUploadErrorMessage(el));
             } else if (el.type === 'file') {

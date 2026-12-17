@@ -121,3 +121,58 @@
         height: 8rem;
     }
 }
+
+/* Requirement document uploads (request wizard and appointment booking) */
+.citizen-req-upload__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 0.2rem;
+}
+
+.citizen-req-upload__hint {
+    font-size: 0.625rem;
+    color: #64748b;
+    line-height: 1.4;
+    margin-bottom: 0.5rem;
+}
+
+.citizen-req-upload__tag {
+    display: inline-block;
+    padding: 0.05rem 0.45rem;
+    border-radius: 9999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 0.5625rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.citizen-req-upload__tag--required {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.citizen-req-upload__rep {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+}
+
+.citizen-req-upload__rep.hidden {
+    display: none;
+}
+
+.citizen-req-upload__rep input {
+    margin-top: 0.15rem;
+}

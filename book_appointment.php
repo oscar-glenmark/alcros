@@ -5,6 +5,7 @@
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/scripts.php';
+require_once __DIR__ . '/includes/requirement_uploads.php';
 
 if (isMaintenanceMode()) {
     header('Location: index.php');
@@ -52,6 +53,15 @@ $time        = is_string($_POST['appointment_time'] ?? null) ? $_POST['appointme
 $notifyEmail = isset($_POST['notify_email']) && (string) $_POST['notify_email'] === '1';
 $notifySms   = isset($_POST['notify_sms']) && (string) $_POST['notify_sms'] === '1';
 $gmailVerified = isGmailVerifiedInSession($email);
+$forSomeoneElse = isset($_POST['for_someone_else']) && (string) $_POST['for_someone_else'] === '1'
+    && requirementUploadServiceAllowsRepresentative($service);
+$reqPsaTypeKey = '';
+if ($isPsaDocumentsBooking && $serviceType !== '') {
+    $reqPsaTypeKey = (string) (array_search($serviceType, $psaDocumentTypes, true) ?: '');
+}
+$reqItems = [];
+$reqNewPaths = [];
+$reqPaths = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requirePublicPostCsrf();
@@ -94,18 +104,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($error === null) {
+            $reqItems = requirementUploadServiceChecklist($service, $reqPsaTypeKey, $forSomeoneElse);
+            $reqSave = requirementUploadSavePosted($reqItems);
+            if ($reqSave['error'] !== null) {
+                deleteIdUploadFiles($frontPath, $backPath);
+                $error = $reqSave['error'];
+            } else {
+                $reqPaths = $reqSave['paths'];
+                $reqNewPaths = $reqSave['new'];
+            }
+        }
+
+        if ($error === null) {
             $slotLocked = false;
             $dayLocked = false;
             try {
                 $pdo = getDB();
                 ensureCitizenNotifyColumns($pdo);
+                if ($reqItems !== []) {
+                    ensureRequirementUploadsTable($pdo);
+                }
 
                 if (!acquireAppointmentDayLock($pdo, $date, 10, 'standalone')) {
-                    deleteIdUploadFiles($frontPath, $backPath);
+                    deleteIdUploadFiles($frontPath, $backPath, ...$reqNewPaths);
                     $error = 'This date is busy with other bookings. Please try again in a moment.';
                 } elseif (!acquireAppointmentSlotLock($pdo, $date, $time, 10, 'standalone')) {
                     releaseAppointmentDayLock($pdo, $date, 'standalone');
-                    deleteIdUploadFiles($frontPath, $backPath);
+                    deleteIdUploadFiles($frontPath, $backPath, ...$reqNewPaths);
                     $error = 'This time slot is being booked by someone else. Please choose another time.';
                 } else {
                     $dayLocked = true;
@@ -115,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $bookingError = validateAppointmentBooking($pdo, $date, $time, $email, true, 'standalone');
                     if ($bookingError !== null) {
                         $pdo->rollBack();
-                        deleteIdUploadFiles($frontPath, $backPath);
+                        deleteIdUploadFiles($frontPath, $backPath, ...$reqNewPaths);
                         $error = $bookingError;
                     } else {
                         ensureVisitSlotAvailableForWrite($pdo, $date, $time, null, null, true, 'standalone');
@@ -145,6 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $backPath,
                         ]);
                         $appointmentId = (int) $pdo->lastInsertId();
+                        requirementUploadInsertRows($pdo, REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $appointmentId, $reqItems, $reqPaths);
                         $pdo->commit();
 
                         require_once __DIR__ . '/includes/appointment_follow_up.php';
@@ -184,7 +210,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (isset($pdo) && $pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                deleteIdUploadFiles($frontPath, $backPath);
+                deleteIdUploadFiles($frontPath, $backPath, ...$reqNewPaths);
                 error_log('ALCROS book_appointment: ' . $e->getMessage());
                 $error = 'Could not book appointment. ' . dbConnectionHelpMessage();
             } finally {
@@ -392,7 +418,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p class="text-[10px] text-gray-500 mt-1">Choose the special civil registry service you need to book.</p>
                 <div id="psaDocumentTypeWrap" class="hidden mt-3">
                     <label class="block text-[11px] font-bold mb-1">Select Certificate Type *</label>
-                    <select name="service_type" id="psaDocumentTypeSelect" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
+                    <select name="service_type" id="psaDocumentTypeSelect" data-psa-type-select class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                         <option value="" disabled <?= $serviceType === '' && $postedPsaTypeKey === '' ? 'selected' : '' ?>>Select PSA document</option>
                         <?php foreach ($psaDocumentTypes as $typeKey => $typeLabel): ?>
                         <?php
@@ -405,7 +431,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <p class="text-[10px] text-gray-500 mt-1">Copy Issuance - choose birth, death, or marriage certificates.</p>
                 </div>
                 <?php elseif ($isPsaDocumentsBooking): ?>
-                <select name="service_type" required class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
+                <select name="service_type" data-psa-type-select required class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                     <option value="" disabled <?= $serviceType === '' && $postedPsaTypeKey === '' ? 'selected' : '' ?>>Select PSA document</option>
                     <?php foreach ($psaDocumentTypes as $typeKey => $typeLabel): ?>
                     <?php
@@ -504,6 +530,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </label>
                 </div>
             </div>
+            <?php
+            $reqRepServices = [];
+            foreach ($appointmentServices as $reqSvc) {
+                if (requirementUploadServiceAllowsRepresentative((string) $reqSvc['slug'])) {
+                    $reqRepServices[] = (string) $reqSvc['slug'];
+                }
+            }
+            ?>
+            <div data-req-uploads-root data-service="<?= htmlspecialchars($service) ?>" data-rep-services="<?= htmlspecialchars(implode(',', $reqRepServices)) ?>">
+                <label class="citizen-req-upload__rep hidden" data-req-rep-wrap>
+                    <input type="checkbox" name="for_someone_else" value="1" data-req-rep-toggle<?= $forSomeoneElse ? ' checked' : '' ?>>
+                    <span>I am booking for someone else (authorized representative)</span>
+                </label>
+                <div class="hidden" data-req-uploads-section>
+                    <label class="text-[11px] font-bold mb-1 block">Supporting Documents</label>
+                    <p class="text-[10px] text-gray-500 mb-3">Upload a clear photo or scan of each document so staff can check them before your visit. Bring the originals when you visit.</p>
+                    <?php foreach (requirementUploadServiceGroups() as $reqGroupKey => $reqGroupItems): ?>
+                    <div class="hidden" data-req-group="<?= htmlspecialchars($reqGroupKey) ?>">
+                        <?= renderRequirementUploadCards($reqGroupItems, str_replace('|', '_', $reqGroupKey), [], true) ?>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
             <div class="citizen-form-actions pt-2">
                 <a href="services.php" class="back-home back-home--step">
                     <i data-lucide="chevron-left" class="back-home__icon w-4 h-4"></i>
@@ -524,6 +573,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?= scriptTag('public/appointment-slots.js') ?>
     <?= scriptTag('public/forms.js') ?>
     <?= scriptTag('public/name-capitalize.js') ?>
+    <?= scriptTag('public/requirement-uploads.js') ?>
     <?php require __DIR__ . '/includes/citizen_mobile_tabbar.php'; ?>
     <?php require __DIR__ . '/includes/track_floating.php'; ?>
     <?= scriptTag('public/track-floating.js') ?>

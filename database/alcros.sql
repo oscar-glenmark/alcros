@@ -671,3 +671,24 @@ CREATE TABLE IF NOT EXISTS records_import_jobs (
     finished_at TIMESTAMP NULL DEFAULT NULL,
     INDEX idx_import_jobs_staff_status (staff_id, status)
 ) ENGINE=InnoDB;
+
+
+-- Requirement document uploads (citizen request wizard and special service booking). Created on first use too (includes/requirement_uploads.php).
+-- owner_type 'request' -> document_requests.id, 'appointment' -> appointments.id. status: pending, accepted, reupload, missing.
+CREATE TABLE IF NOT EXISTS citizen_requirement_uploads (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    owner_type VARCHAR(20) NOT NULL,
+    owner_id INT NOT NULL,
+    req_key VARCHAR(60) NOT NULL,
+    label VARCHAR(255) NOT NULL,
+    is_required TINYINT(1) NOT NULL DEFAULT 0,
+    file_path VARCHAR(255) DEFAULT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    staff_note VARCHAR(255) DEFAULT NULL,
+    reviewed_by VARCHAR(50) DEFAULT NULL,
+    reviewed_at DATETIME DEFAULT NULL,
+    notified_at DATETIME DEFAULT NULL,
+    reuploaded_at DATETIME DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_req_uploads_owner (owner_type, owner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

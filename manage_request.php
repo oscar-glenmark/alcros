@@ -481,6 +481,7 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
                             <th class="manage-col-requester">Requester</th>
                             <th class="manage-col-record-name">Name on record</th>
                             <th class="manage-col-certificate">Certificate</th>
+                            <th class="manage-col-requirements">Requirements</th>
                             <th class="manage-col-visit">Visit</th>
                             <?php if ($isRecentlyDeletedView): ?><th class="manage-col-submitted">Deleted</th><?php endif; ?>
                             <th class="manage-col-status">Status</th>
@@ -523,7 +524,8 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
                             <td class="manage-col-record-name">
                                 <p class="manage-citizen-name"><?= htmlspecialchars(documentRequestNameOnRecord($req)) ?></p>
                             </td>
-                            <td class="manage-col-certificate"><span class="manage-doc-type"><?= htmlspecialchars(documentTypeLabel($req['document_type'])) ?></span><?= requirementUploadBadgeHtml($requestReqUploadSummaries[(int) $req['id']] ?? null, 'request', (int) $req['id']) ?></td>
+                            <td class="manage-col-certificate"><span class="manage-doc-type"><?= htmlspecialchars(documentTypeLabel($req['document_type'])) ?></span></td>
+                            <td class="manage-col-requirements"><?= requirementUploadBadgeHtml($requestReqUploadSummaries[(int) $req['id']] ?? null, 'request', (int) $req['id']) ?></td>
                             <td class="manage-col-visit"><?= manageTableDateTimeHtml($req['appointment_date'] ?? null, $req['appointment_time'] ?? null) ?></td>
                             <?php if ($isRecentlyDeletedView): ?>
                             <td class="manage-col-submitted"><?= !empty($req['deleted_at']) ? manageTableDateTimeHtml($req['deleted_at']) : manageTableDateTimeHtml(null) ?></td>

@@ -792,6 +792,7 @@ $pageHeaderMeta = $awaitingAllDates
                             <th class="manage-col-code">Code</th>
                             <th class="manage-col-citizen">Citizen</th>
                             <th class="manage-col-service">Service</th>
+                            <th class="manage-col-requirements">Requirements</th>
                             <?php if ($isSearchMode): ?><th class="manage-col-date">Date</th><?php endif; ?>
                             <th class="manage-col-visit">Visit</th>
                             <?php if ($isRecentlyDeletedView): ?><th class="manage-col-submitted">Deleted</th><?php endif; ?>
@@ -829,7 +830,8 @@ $pageHeaderMeta = $awaitingAllDates
                                 <p class="manage-citizen-name"><?= htmlspecialchars(personNameFromRow($ap)) ?></p>
                                 <p class="manage-citizen-meta"><?= htmlspecialchars($ap['phone'] ?: 'No phone on file') ?></p>
                             </td>
-                            <td class="manage-col-service"><span class="manage-doc-type"><?= htmlspecialchars(appointmentServiceLabel($ap['service_type'])) ?></span><?= requirementUploadBadgeHtml($appointmentReqUploadSummaries[(int) $ap['id']] ?? null, 'appointment', (int) $ap['id']) ?></td>
+                            <td class="manage-col-service"><span class="manage-doc-type"><?= htmlspecialchars(appointmentServiceLabel($ap['service_type'])) ?></span></td>
+                            <td class="manage-col-requirements"><?= requirementUploadBadgeHtml($appointmentReqUploadSummaries[(int) $ap['id']] ?? null, 'appointment', (int) $ap['id']) ?></td>
                             <?php if ($isSearchMode): ?>
                             <td><span class="manage-date"><?= htmlspecialchars(formatDateEmailDisplay($ap['appointment_date'])) ?></span></td>
                             <?php endif; ?>

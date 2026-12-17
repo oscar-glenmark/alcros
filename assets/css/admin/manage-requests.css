@@ -481,6 +481,20 @@ a.manage-stat-card.is-active {
     min-width: 5.75rem;
 }
 
+.manage-col-requirements {
+    min-width: 6.5rem;
+}
+
+.manage-requests-table thead th.manage-col-certificate,
+.manage-requests-table thead th.manage-col-requirements {
+    white-space: nowrap;
+    word-break: normal;
+}
+
+.manage-col-requirements .admin-req-badge {
+    margin-top: 0;
+}
+
 .manage-col-visit {
     min-width: 5.5rem;
     max-width: 8.25rem;

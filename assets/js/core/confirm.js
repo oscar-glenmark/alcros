@@ -13,6 +13,8 @@
     var hiddenReviewModals = [];
     var inputWrapEl = null;
     var inputFieldEl = null;
+    var inputTextEl = null;
+    var inputSelectEl = null;
     var inputErrorEl = null;
     var okBtnEl = null;
     var inputRequired = false;
@@ -207,6 +209,7 @@
                     '<div id="alcrosConfirmInputWrap" class="alcros-confirm-modal__input-wrap hidden">' +
                         '<label id="alcrosConfirmInputLabel" class="alcros-confirm-modal__input-label" for="alcrosConfirmInputField">Reason</label>' +
                         '<textarea id="alcrosConfirmInputField" class="alcros-confirm-modal__input" rows="3" maxlength="2000"></textarea>' +
+                        '<select id="alcrosConfirmInputSelect" class="alcros-confirm-modal__input alcros-confirm-modal__select hidden"></select>' +
                         '<p id="alcrosConfirmInputError" class="alcros-confirm-modal__input-error hidden" role="alert"></p>' +
                     '</div>' +
                 '</div>' +
@@ -225,17 +228,23 @@
         var panel = modal.querySelector('.alcros-confirm-modal__panel');
         inputWrapEl = modal.querySelector('#alcrosConfirmInputWrap');
         inputFieldEl = modal.querySelector('#alcrosConfirmInputField');
+        inputTextEl = inputFieldEl;
+        inputSelectEl = modal.querySelector('#alcrosConfirmInputSelect');
         inputErrorEl = modal.querySelector('#alcrosConfirmInputError');
         var inputLabelEl = modal.querySelector('#alcrosConfirmInputLabel');
 
-        if (inputFieldEl) {
-            inputFieldEl.addEventListener('input', function () {
-                if (inputErrorEl) {
-                    inputErrorEl.classList.add('hidden');
-                    inputErrorEl.textContent = '';
-                }
-                syncInputOkButton();
-            });
+        function onInputChange() {
+            if (inputErrorEl) {
+                inputErrorEl.classList.add('hidden');
+                inputErrorEl.textContent = '';
+            }
+            syncInputOkButton();
+        }
+        if (inputTextEl) {
+            inputTextEl.addEventListener('input', onInputChange);
+        }
+        if (inputSelectEl) {
+            inputSelectEl.addEventListener('change', onInputChange);
         }
 
         okBtnEl.addEventListener('click', function (e) {
@@ -245,7 +254,9 @@
                 var value = inputFieldEl ? String(inputFieldEl.value || '').trim() : '';
                 if (inputRequired && value === '') {
                     if (inputErrorEl) {
-                        inputErrorEl.textContent = 'Please enter a reason before continuing.';
+                        inputErrorEl.textContent = inputFieldEl === inputSelectEl
+                            ? 'Please choose a reason before continuing.'
+                            : 'Please enter a reason before continuing.';
                         inputErrorEl.classList.remove('hidden');
                     }
                     if (inputFieldEl) {
@@ -316,6 +327,14 @@
         if (inputWrapEl) {
             inputWrapEl.classList.add('hidden');
         }
+        if (inputSelectEl) {
+            inputSelectEl.classList.add('hidden');
+            inputSelectEl.innerHTML = '';
+        }
+        if (inputTextEl) {
+            inputTextEl.classList.remove('hidden');
+            inputFieldEl = inputTextEl;
+        }
         if (inputFieldEl) {
             inputFieldEl.value = '';
         }
@@ -355,7 +374,25 @@
             if (modal._inputLabelEl && inputOptions.label) {
                 modal._inputLabelEl.textContent = inputOptions.label;
             }
-            if (inputOptions.placeholder) {
+            var choices = Array.isArray(inputOptions.choices) ? inputOptions.choices : null;
+            if (choices && choices.length && inputSelectEl && inputTextEl) {
+                // Fixed list: staff pick one option instead of typing.
+                inputSelectEl.innerHTML = '';
+                var blank = document.createElement('option');
+                blank.value = '';
+                blank.textContent = inputOptions.placeholder || 'Choose a reason';
+                inputSelectEl.appendChild(blank);
+                choices.forEach(function (choice) {
+                    var opt = document.createElement('option');
+                    opt.value = String(choice);
+                    opt.textContent = String(choice);
+                    inputSelectEl.appendChild(opt);
+                });
+                inputSelectEl.value = '';
+                inputTextEl.classList.add('hidden');
+                inputSelectEl.classList.remove('hidden');
+                inputFieldEl = inputSelectEl;
+            } else if (inputOptions.placeholder) {
                 inputFieldEl.setAttribute('placeholder', inputOptions.placeholder);
             } else {
                 inputFieldEl.removeAttribute('placeholder');
@@ -427,7 +464,8 @@
                 label: options.label || 'Reason for rejection',
                 placeholder: options.placeholder || 'Explain why this is being rejected…',
                 required: options.required !== false,
-                okLabel: options.okLabel || 'Reject'
+                okLabel: options.okLabel || 'Reject',
+                choices: Array.isArray(options.choices) ? options.choices : null
             });
         });
     }

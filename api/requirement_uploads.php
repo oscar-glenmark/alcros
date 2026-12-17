@@ -91,6 +91,9 @@ try {
         if ($status === 'reupload' && $note === '') {
             apiError('Please give a reason for re-upload.', 422);
         }
+        if ($status === 'reupload' && !in_array($note, requirementUploadReuploadReasons(), true)) {
+            apiError('Please choose a reason from the list.', 422);
+        }
 
         $stmt = $pdo->prepare(
             'SELECT id, label, file_path FROM citizen_requirement_uploads WHERE id = ? AND owner_type = ? AND owner_id = ? LIMIT 1'

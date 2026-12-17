@@ -889,7 +889,7 @@ $requestDocumentLabel = !empty($draft['document_type'])
                 <input type="hidden" name="notify_sms" id="notifySmsHidden" value="<?= !empty($draft['notify_sms']) ? '1' : '0' ?>">
                 <div>
                     <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-                        <i data-lucide="mail" class="w-3.5 h-3.5 text-blue-500"></i> Active Gmail Account *
+                        <i data-lucide="mail" class="w-3.5 h-3.5 text-blue-500"></i> Active Gmail Account <span class="citizen-required-mark" aria-hidden="true">*</span>
                     </label>
                     <div class="flex gap-2">
                         <input type="email" id="gmailInput" name="email" required placeholder="example@gmail.com"
@@ -904,7 +904,7 @@ $requestDocumentLabel = !empty($draft['document_type'])
                 </div>
                 <div>
                     <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-                        <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-blue-500"></i> Purpose of Request *
+                        <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-blue-500"></i> Purpose of Request <span class="citizen-required-mark" aria-hidden="true">*</span>
                     </label>
                     <select name="purpose" required class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
                         <option value="" disabled <?= empty($draft['purpose']) ? 'selected' : '' ?>>Select purpose</option>
@@ -915,14 +915,14 @@ $requestDocumentLabel = !empty($draft['document_type'])
                 </div>
                 <div>
                     <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-                        <i data-lucide="phone" class="w-3.5 h-3.5 text-blue-500"></i> Cellphone Number *
+                        <i data-lucide="phone" class="w-3.5 h-3.5 text-blue-500"></i> Cellphone Number <span class="citizen-required-mark" aria-hidden="true">*</span>
                     </label>
                     <input type="tel" name="phone" required placeholder="09XXXXXXXXX" pattern="09[0-9]{9}"
                            value="<?= htmlspecialchars($draft['phone'] ?? '') ?>"
                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="text-[11px] font-bold text-gray-700 mb-2 block">Upload Valid IDs (National ID / Driver's License) *</label>
+                    <label class="text-[11px] font-bold text-gray-700 mb-2 block">Upload Valid IDs (National ID / Driver's License) <span class="citizen-required-mark" aria-hidden="true">*</span></label>
                     <div class="grid grid-cols-2 gap-4">
                         <label class="citizen-id-upload" data-id-upload>
                             <input type="file" name="id_front" accept="image/*,.pdf" class="hidden<?= !empty($idUploadErrors['front']) ? ' is-invalid' : '' ?>" id="idFront" <?= empty($draft['id_front_path']) ? 'required' : '' ?><?= !empty($idUploadErrors['front']) ? ' aria-invalid="true"' : '' ?>>
@@ -1011,7 +1011,7 @@ $requestDocumentLabel = !empty($draft['document_type'])
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-                            <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-500"></i> Preferred Date *
+                            <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-500"></i> Preferred Date <span class="citizen-required-mark" aria-hidden="true">*</span>
                         </label>
                         <input type="date" id="appointmentDateInput" name="appointment_date" required min="<?= date('Y-m-d') ?>"
                                value="<?= htmlspecialchars($draft['appointment_date'] ?? '') ?>"
@@ -1019,7 +1019,7 @@ $requestDocumentLabel = !empty($draft['document_type'])
                     </div>
                     <div>
                         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-                            <i data-lucide="clock" class="w-3.5 h-3.5 text-blue-500"></i> Preferred Time *
+                            <i data-lucide="clock" class="w-3.5 h-3.5 text-blue-500"></i> Preferred Time <span class="citizen-required-mark" aria-hidden="true">*</span>
                         </label>
                         <select id="appointmentTimeInput" name="appointment_time" required
                                 class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" disabled>

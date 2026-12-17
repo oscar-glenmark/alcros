@@ -389,7 +389,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input type="hidden" name="notify_sms" id="notifySmsHidden" value="<?= $notifySms ? '1' : '0' ?>">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                    <label class="block text-[11px] font-bold mb-1">First Name *</label>
+                    <label class="block text-[11px] font-bold mb-1">First Name <span class="citizen-required-mark" aria-hidden="true">*</span></label>
                     <input type="text" name="first_name" data-capitalize-words required placeholder="First name" value="<?= htmlspecialchars($firstName) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                 </div>
                 <div>
@@ -397,7 +397,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <input type="text" name="middle_name" data-capitalize-words placeholder="Middle name(Optional)" value="<?= htmlspecialchars((string) ($middleName ?? '')) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-bold mb-1">Last Name *</label>
+                    <label class="block text-[11px] font-bold mb-1">Last Name <span class="citizen-required-mark" aria-hidden="true">*</span></label>
                     <input type="text" name="last_name" data-capitalize-words required placeholder="Last name" value="<?= htmlspecialchars($lastName) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                 </div>
             </div>
@@ -407,7 +407,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ? 'Select Certificate Type *'
                     : 'Service Type *';
                 ?>
-                <label class="block text-[11px] font-bold mb-1"><?= htmlspecialchars($serviceFieldLabel) ?></label>
+                <label class="block text-[11px] font-bold mb-1"><?= htmlspecialchars(rtrim($serviceFieldLabel, ' *')) ?><?php if (str_ends_with($serviceFieldLabel, '*')): ?> <span class="citizen-required-mark" aria-hidden="true">*</span><?php endif; ?></label>
                 <?php if ($showAppointmentServicePicker): ?>
                 <select name="service" id="appointmentServiceSelect" required class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                     <option value="" disabled <?= $service === '' ? 'selected' : '' ?>>Select a service</option>
@@ -417,7 +417,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </select>
                 <p class="text-[10px] text-gray-500 mt-1">Choose the special civil registry service you need to book.</p>
                 <div id="psaDocumentTypeWrap" class="hidden mt-3">
-                    <label class="block text-[11px] font-bold mb-1">Select Certificate Type *</label>
+                    <label class="block text-[11px] font-bold mb-1">Select Certificate Type <span class="citizen-required-mark" aria-hidden="true">*</span></label>
                     <select name="service_type" id="psaDocumentTypeSelect" data-psa-type-select class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                         <option value="" disabled <?= $serviceType === '' && $postedPsaTypeKey === '' ? 'selected' : '' ?>>Select PSA document</option>
                         <?php foreach ($psaDocumentTypes as $typeKey => $typeLabel): ?>
@@ -448,11 +448,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-[11px] font-bold mb-1">Choose Visit Date *</label>
+                    <label class="block text-[11px] font-bold mb-1">Choose Visit Date <span class="citizen-required-mark" aria-hidden="true">*</span></label>
                     <input type="date" id="appointmentDateInput" name="appointment_date" required min="<?= date('Y-m-d') ?>" value="<?= htmlspecialchars($date) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-bold mb-1">Time *</label>
+                    <label class="block text-[11px] font-bold mb-1">Time <span class="citizen-required-mark" aria-hidden="true">*</span></label>
                     <select id="appointmentTimeInput" name="appointment_time" required
                             class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm" disabled>
                         <option value="" disabled <?= $time === '' ? 'selected' : '' ?>>Select a time slot</option>
@@ -468,7 +468,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <p id="slotAvailabilityStatus" class="hidden text-xs mt-2"></p>
             <div>
                 <label class="flex items-center gap-2 text-[11px] font-bold mb-1">
-                    <i data-lucide="mail" class="w-3.5 h-3.5 text-blue-500"></i> Active Gmail Account *
+                    <i data-lucide="mail" class="w-3.5 h-3.5 text-blue-500"></i> Active Gmail Account <span class="citizen-required-mark" aria-hidden="true">*</span>
                 </label>
                 <div class="flex gap-2">
                     <input type="email" id="gmailInput" name="email" required placeholder="example@gmail.com"
@@ -482,11 +482,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p id="gmailStatus" class="text-xs mt-2 <?= $gmailVerified ? 'font-semibold text-green-600' : 'hidden' ?>"><?= $gmailVerified ? 'Gmail verified - this is an active Google account.' : '' ?></p>
             </div>
             <div>
-                <label class="block text-[11px] font-bold mb-1">Phone *</label>
+                <label class="block text-[11px] font-bold mb-1">Phone <span class="citizen-required-mark" aria-hidden="true">*</span></label>
                 <input type="tel" name="phone" required placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" value="<?= htmlspecialchars($phone) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
             </div>
             <div>
-                <label class="text-[11px] font-bold mb-2 block">Upload Valid IDs (National ID / Driver's License) *</label>
+                <label class="text-[11px] font-bold mb-2 block">Upload Valid IDs (National ID / Driver's License) <span class="citizen-required-mark" aria-hidden="true">*</span></label>
                 <div class="grid grid-cols-2 gap-4">
                     <label class="citizen-id-upload" data-id-upload>
                         <input type="file" name="id_front" accept="image/*,.pdf" class="hidden<?= !empty($idUploadErrors['front']) ? ' is-invalid' : '' ?>" id="idFront" required<?= !empty($idUploadErrors['front']) ? ' aria-invalid="true"' : '' ?>>

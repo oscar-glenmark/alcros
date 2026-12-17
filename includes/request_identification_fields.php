@@ -7,7 +7,7 @@
 <div id="identificationBirthBlock" class="identification-type-block space-y-5 <?= $identDocType === 'birth' || $identDocType === '' ? '' : 'hidden' ?>">
     <div>
         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-            <i data-lucide="user" class="w-3.5 h-3.5 text-blue-500"></i> Birth Name on Record *
+            <i data-lucide="user" class="w-3.5 h-3.5 text-blue-500"></i> Birth Name on Record <span class="citizen-required-mark" aria-hidden="true">*</span>
         </label>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="birthNameGrid">
             <input type="text" id="firstNameInput" name="first_name" data-ident-required="birth" placeholder="First name"
@@ -23,7 +23,7 @@
     </div>
     <div>
         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-            <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-500"></i> Date of Birth *
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-500"></i> Date of Birth <span class="citizen-required-mark" aria-hidden="true">*</span>
         </label>
         <input type="date" id="dateOfBirthInput" name="date_of_birth" data-ident-required="birth" value="<?= htmlspecialchars($draft['date_of_birth'] ?? '') ?>"
                class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
@@ -33,7 +33,7 @@
 <div id="identificationMarriageBlock" class="identification-type-block space-y-5 <?= $identDocType === 'marriage' ? '' : 'hidden' ?>">
     <div>
         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-2">
-            <i data-lucide="users" class="w-3.5 h-3.5 text-blue-500"></i> Couples Name on Record *
+            <i data-lucide="users" class="w-3.5 h-3.5 text-blue-500"></i> Couples Name on Record <span class="citizen-required-mark" aria-hidden="true">*</span>
         </label>
         <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wide mb-2">Husband Name</p>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4" id="husbandNameGrid">
@@ -62,7 +62,7 @@
     </div>
     <div>
         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-            <i data-lucide="heart" class="w-3.5 h-3.5 text-blue-500"></i> Date of Marriage *
+            <i data-lucide="heart" class="w-3.5 h-3.5 text-blue-500"></i> Date of Marriage <span class="citizen-required-mark" aria-hidden="true">*</span>
         </label>
         <input type="date" id="dateOfMarriageInput" name="date_of_marriage" data-ident-required="marriage" value="<?= htmlspecialchars($draft['date_of_marriage'] ?? '') ?>"
                class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
@@ -72,7 +72,7 @@
 <div id="identificationDeathBlock" class="identification-type-block space-y-5 <?= $identDocType === 'death' ? '' : 'hidden' ?>">
     <div>
         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-            <i data-lucide="user" class="w-3.5 h-3.5 text-blue-500"></i> Deceased Name on Record *
+            <i data-lucide="user" class="w-3.5 h-3.5 text-blue-500"></i> Deceased Name on Record <span class="citizen-required-mark" aria-hidden="true">*</span>
         </label>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="deceasedNameGrid">
             <input type="text" id="deceasedFirstNameInput" name="first_name" data-ident-required="death" placeholder="First name"
@@ -88,7 +88,7 @@
     </div>
     <div>
         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-            <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-500"></i> Date of Death *
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-500"></i> Date of Death <span class="citizen-required-mark" aria-hidden="true">*</span>
         </label>
         <input type="date" id="dateOfDeathInput" name="date_of_death" data-ident-required="death" value="<?= htmlspecialchars($draft['date_of_death'] ?? '') ?>"
                class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">

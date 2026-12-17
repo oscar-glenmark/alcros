@@ -682,3 +682,17 @@ body.alcros-loading-open {
     0% { background-position: 200% 0; }
     100% { background-position: -200% 0; }
 }
+
+.alcros-confirm-modal__input.hidden {
+    display: none;
+}
+
+.alcros-confirm-modal__select {
+    min-height: 0;
+    height: 2.75rem;
+    padding-top: 0;
+    padding-bottom: 0;
+    resize: none;
+    background-color: #fff;
+    cursor: pointer;
+}

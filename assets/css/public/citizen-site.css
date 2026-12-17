@@ -840,3 +840,15 @@ body.svc-req-modal-open .citizen-site-main {
         grid-column: 2;
     }
 }
+
+/* Required-field asterisk on citizen forms */
+.citizen-required-mark {
+    color: #dc2626;
+    font-weight: 800;
+}
+
+/* Labels with an icon use flex gap; keep the asterisk next to the text. */
+label.flex > .citizen-required-mark,
+.flex > .citizen-required-mark {
+    margin-left: -0.3rem;
+}

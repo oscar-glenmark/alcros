@@ -264,16 +264,18 @@
     }
 
     function askReason() {
-        var msg = 'Why does this document need to be uploaded again? Common reasons: ' + QUICK_REASONS.join(', ') + '.';
+        var msg = 'Why does this document need to be uploaded again?';
         if (global.AlcrosConfirm && typeof global.AlcrosConfirm.askWithReason === 'function') {
             return global.AlcrosConfirm.askWithReason(msg, {
                 label: 'Reason for re-upload',
-                placeholder: QUICK_REASONS[0],
+                placeholder: 'Choose a reason',
+                choices: QUICK_REASONS,
                 okLabel: 'Save'
             });
         }
-        var reason = global.prompt(msg, QUICK_REASONS[0]);
-        return Promise.resolve(reason ? String(reason).trim() : '');
+        var reason = global.prompt(msg + ' (' + QUICK_REASONS.join(', ') + ')', QUICK_REASONS[0]);
+        reason = reason ? String(reason).trim() : '';
+        return Promise.resolve(QUICK_REASONS.indexOf(reason) !== -1 ? reason : '');
     }
 
     document.addEventListener('click', function (e) {

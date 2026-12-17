@@ -373,6 +373,12 @@ function requirementUploadFetchRows(PDO $pdo, string $ownerType, int $ownerId): 
     return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 }
 
+/** Reasons staff can pick when asking for a document again (the staff checklist uses the same list). */
+function requirementUploadReuploadReasons(): array
+{
+    return ['Blurry or unreadable', 'Wrong document', 'Incomplete or cut off', 'Expired', 'Name does not match'];
+}
+
 /** @return array<string, int> */
 function requirementUploadSummarize(array $rows): array
 {

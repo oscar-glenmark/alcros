@@ -28,7 +28,7 @@ $validTypesForSelect = isset($validTypes) && is_array($validTypes) ? $validTypes
 <div class="space-y-3" id="requesterRelationshipBlock" data-relationship-doc-type="<?= htmlspecialchars($relationshipDocumentType, ENT_QUOTES) ?>">
     <div>
         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5">
-            <i data-lucide="user-check" class="w-3.5 h-3.5 text-blue-500"></i> Your Name (Requester) *
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-blue-500"></i> Your Name (Requester) <span class="citizen-required-mark" aria-hidden="true">*</span>
         </label>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="requesterNameGrid">
             <input type="text" id="requesterFirstNameInput" name="requester_first_name" required placeholder="First name"
@@ -46,7 +46,7 @@ $validTypesForSelect = isset($validTypes) && is_array($validTypes) ? $validTypes
     <?php if ($embedDocumentTypeSelect && $validTypesForSelect !== []): ?>
     <div>
         <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5" for="<?= htmlspecialchars($documentTypeSelectId) ?>">
-            <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-500"></i> <?= htmlspecialchars($documentTypeFieldLabel) ?>
+            <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-500"></i> <?= htmlspecialchars(rtrim($documentTypeFieldLabel, ' *')) ?><?php if (str_ends_with($documentTypeFieldLabel, '*')): ?> <span class="citizen-required-mark" aria-hidden="true">*</span><?php endif; ?>
         </label>
         <select name="document_type" id="<?= htmlspecialchars($documentTypeSelectId) ?>" required class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
             <option value="" disabled hidden <?= $currentDocumentType === '' ? 'selected' : '' ?>><?= htmlspecialchars($documentTypePlaceholder) ?></option>
@@ -59,7 +59,7 @@ $validTypesForSelect = isset($validTypes) && is_array($validTypes) ? $validTypes
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
         <div class="sm:col-span-1">
             <label class="flex items-center gap-2 text-[11px] font-bold text-gray-700 mb-1.5" for="<?= htmlspecialchars($relationshipSelectId) ?>">
-                <i data-lucide="users" class="w-3.5 h-3.5 text-blue-500"></i> Relationship to Person on Record *
+                <i data-lucide="users" class="w-3.5 h-3.5 text-blue-500"></i> Relationship to Person on Record <span class="citizen-required-mark" aria-hidden="true">*</span>
             </label>
             <select name="requester_relationship" id="<?= htmlspecialchars($relationshipSelectId) ?>" required
                     class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"

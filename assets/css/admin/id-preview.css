@@ -403,3 +403,26 @@
     background: #dbeafe;
     color: #1d4ed8;
 }
+
+/* Valid ID rows (same layout as the requirement documents checklist) */
+.admin-id-list.admin-id-preview-grid,
+.manage-detail-ids .admin-id-list.admin-id-preview-grid {
+    display: block;
+    flex: 0 0 100%;
+    width: 100%;
+}
+
+.admin-req-uploads__thumb img.admin-id-list__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.admin-req-uploads__thumb img.admin-id-preview-image--error {
+    object-fit: contain;
+    opacity: 0.35;
+    background: #fef2f2;
+}

@@ -473,6 +473,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
                         ]);
 
                         $requestId = (int) $pdo->lastInsertId();
+                        requirementUploadEnsureIdRows($pdo, REQUIREMENT_UPLOAD_OWNER_REQUEST, $requestId);
                         requirementUploadInsertRows(
                             $pdo,
                             REQUIREMENT_UPLOAD_OWNER_REQUEST,

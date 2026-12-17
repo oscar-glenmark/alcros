@@ -35,7 +35,7 @@ function ensureRequirementUploadsTable(PDO $pdo): void
             reuploaded_at DATETIME DEFAULT NULL,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_req_uploads_owner (owner_type, owner_id)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        ) ENGINE=InnoDB"
     );
 
     try {
@@ -361,12 +361,59 @@ function requirementUploadInsertRows(PDO $pdo, string $ownerType, int $ownerId, 
     }
 }
 
+/** Valid ID sides reviewed in the same checklist (rows point at the owner's id_front_path / id_back_path). */
+function requirementUploadIdKeys(): array
+{
+    return ['id_front' => 'Valid ID (front)', 'id_back' => 'Valid ID (back)'];
+}
+
+function requirementUploadIsIdKey(string $key): bool
+{
+    return array_key_exists($key, requirementUploadIdKeys());
+}
+
+function requirementUploadOwnerTable(string $ownerType): string
+{
+    return $ownerType === REQUIREMENT_UPLOAD_OWNER_REQUEST ? 'document_requests' : 'appointments';
+}
+
+/** Add the valid ID rows for an owner that does not have them yet (new submissions, and older records when first opened). */
+function requirementUploadEnsureIdRows(PDO $pdo, string $ownerType, int $ownerId): void
+{
+    if ($ownerId <= 0) {
+        return;
+    }
+    $table = requirementUploadOwnerTable($ownerType);
+    $stmt = $pdo->prepare("SELECT id_front_path, id_back_path FROM {$table} WHERE id = ? LIMIT 1");
+    $stmt->execute([$ownerId]);
+    $owner = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$owner) {
+        return;
+    }
+    $stmt = $pdo->prepare('SELECT req_key FROM citizen_requirement_uploads WHERE owner_type = ? AND owner_id = ? AND req_key IN (\'id_front\', \'id_back\')');
+    $stmt->execute([$ownerType, $ownerId]);
+    $have = array_flip(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+    $insert = $pdo->prepare(
+        "INSERT INTO citizen_requirement_uploads (owner_type, owner_id, req_key, label, is_required, file_path, status)
+         VALUES (?, ?, ?, ?, 1, ?, 'pending')"
+    );
+    foreach (requirementUploadIdKeys() as $key => $label) {
+        $path = trim((string) ($owner[$key . '_path'] ?? ''));
+        if ($path === '' || isset($have[$key])) {
+            continue;
+        }
+        $insert->execute([$ownerType, $ownerId, $key, $label, $path]);
+    }
+}
+
 /** @return list<array<string, mixed>> */
 function requirementUploadFetchRows(PDO $pdo, string $ownerType, int $ownerId): array
 {
     ensureRequirementUploadsTable($pdo);
+    requirementUploadEnsureIdRows($pdo, $ownerType, $ownerId);
     $stmt = $pdo->prepare(
-        'SELECT * FROM citizen_requirement_uploads WHERE owner_type = ? AND owner_id = ? ORDER BY id ASC'
+        "SELECT * FROM citizen_requirement_uploads WHERE owner_type = ? AND owner_id = ?
+         ORDER BY (req_key IN ('id_front', 'id_back')) DESC, id ASC"
     );
     $stmt->execute([$ownerType, $ownerId]);
 
@@ -419,8 +466,11 @@ function requirementUploadViewPayload(array $rows): array
     $items = [];
     foreach ($rows as $row) {
         $status = (string) ($row['status'] ?? 'pending');
+        $key = (string) ($row['req_key'] ?? '');
         $items[] = [
             'id'          => (int) $row['id'],
+            'key'         => $key,
+            'is_id'       => requirementUploadIsIdKey($key),
             'label'       => (string) $row['label'],
             'required'    => !empty($row['is_required']),
             'url'         => protectedUploadUrl(!empty($row['file_path']) ? (string) $row['file_path'] : null),
@@ -648,8 +698,9 @@ function requirementUploadPendingReupload(PDO $pdo, string $ownerType, int $owne
 {
     try {
         $stmt = $pdo->prepare(
-            "SELECT id, label, staff_note FROM citizen_requirement_uploads
-             WHERE owner_type = ? AND owner_id = ? AND status = 'reupload' ORDER BY id ASC"
+            "SELECT id, req_key, label, staff_note FROM citizen_requirement_uploads
+             WHERE owner_type = ? AND owner_id = ? AND status = 'reupload'
+             ORDER BY (req_key IN ('id_front', 'id_back')) DESC, id ASC"
         );
         $stmt->execute([$ownerType, $ownerId]);
 

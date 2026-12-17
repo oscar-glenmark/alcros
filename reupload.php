@@ -98,7 +98,7 @@ if ($owner !== null) {
             try {
                 $pdo->beginTransaction();
                 $select = $pdo->prepare(
-                    "SELECT id, label, file_path FROM citizen_requirement_uploads
+                    "SELECT id, req_key, label, file_path FROM citizen_requirement_uploads
                      WHERE id = ? AND owner_type = ? AND owner_id = ? AND status = 'reupload' FOR UPDATE"
                 );
                 $update = $pdo->prepare(
@@ -117,6 +117,16 @@ if ($owner !== null) {
                         continue;
                     }
                     $update->execute([$path, $rowId]);
+                    $rowKey = (string) ($row['req_key'] ?? '');
+                    if (requirementUploadIsIdKey($rowKey)) {
+                        $column = $rowKey . '_path';
+                        $ownerTable = requirementUploadOwnerTable($owner['owner_type']);
+                        $pdo->prepare("UPDATE {$ownerTable} SET {$column} = ? WHERE id = ?")->execute([$path, $owner['owner_id']]);
+                        if ($owner['owner_type'] === REQUIREMENT_UPLOAD_OWNER_REQUEST && !empty($row['file_path'])) {
+                            $pdo->prepare("UPDATE appointments SET {$column} = ? WHERE tracking_code = ? AND {$column} = ?")
+                                ->execute([$path, $ownerCode, (string) $row['file_path']]);
+                        }
+                    }
                     if (!empty($row['file_path'])) {
                         $oldFiles[] = (string) $row['file_path'];
                     }

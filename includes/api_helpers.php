@@ -560,6 +560,7 @@ function enrichStaffPortalNotification(array $item): array
             'ready_pickup'    => 'Open Manage Requests →',
             'queue'           => 'Open Live queue →',
             'appointment'     => 'Open Appointments →',
+            'requirement_reupload' => 'Open to review →',
             'system'          => 'View details →',
             default           => 'Open →',
         };
@@ -711,7 +712,7 @@ function documentTypeLabelsMap(): array
 /** Citizen operations - Staff inbox only (not email/SMS/cron system alerts). */
 function staffPortalOperationalNotificationTypes(): array
 {
-    return ['pending_request', 'ready_pickup', 'queue', 'appointment'];
+    return ['pending_request', 'ready_pickup', 'queue', 'appointment', 'requirement_reupload'];
 }
 
 function staffPortalNotificationIsSystemAlert(array $item): bool
@@ -887,6 +888,8 @@ function fetchNotifications(PDO $pdo, int $limit = 20): array
         ];
     }
 
+    $items = array_merge($items, fetchRequirementReuploadNotifications($pdo));
+
     $items = filterStaffPortalNotifications($items, false);
 
     usort($items, static function (array $a, array $b): int {
@@ -896,6 +899,56 @@ function fetchNotifications(PDO $pdo, int $limit = 20): array
     $items = array_map('enrichStaffPortalNotification', $items);
 
     return array_slice($items, 0, $limit);
+}
+
+/**
+ * Staff bell: citizens who uploaded documents again and are waiting for review.
+ * One alert per request / appointment; a newer re-upload gives a new id so it shows as unread again.
+ *
+ * @return list<array<string, mixed>>
+ */
+function fetchRequirementReuploadNotifications(PDO $pdo, int $limit = 10): array
+{
+    try {
+        $rows = $pdo->query(
+            "SELECT owner_type, owner_id, COUNT(*) AS cnt, MAX(reuploaded_at) AS last_at,
+                    GROUP_CONCAT(label ORDER BY id SEPARATOR ', ') AS labels
+             FROM citizen_requirement_uploads
+             WHERE status = 'pending' AND reuploaded_at IS NOT NULL
+             GROUP BY owner_type, owner_id
+             ORDER BY last_at DESC
+             LIMIT " . max(1, $limit)
+        )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
+        return []; // table not created yet
+    }
+
+    $items = [];
+    foreach ($rows as $row) {
+        $isRequest = $row['owner_type'] === 'request';
+        $stmt = $isRequest
+            ? $pdo->prepare('SELECT tracking_code AS code, first_name, middle_name, last_name FROM document_requests WHERE id = ? AND deleted_at IS NULL LIMIT 1')
+            : $pdo->prepare('SELECT appointment_code AS code, first_name, middle_name, last_name FROM appointments WHERE id = ? AND deleted_at IS NULL LIMIT 1');
+        $stmt->execute([(int) $row['owner_id']]);
+        $owner = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$owner) {
+            continue;
+        }
+        $code = (string) $owner['code'];
+        $count = (int) $row['cnt'];
+        $page = $isRequest ? 'manage_request.php' : 'appointment.php';
+        $items[] = [
+            'id'         => 'reupload-' . $row['owner_type'] . '-' . (int) $row['owner_id'] . '-' . strtotime((string) $row['last_at']),
+            'type'       => 'requirement_reupload',
+            'title'      => 'Documents re-uploaded',
+            'message'    => personNameFromRow($owner) . ' · ' . $count . ' to review: ' . (string) $row['labels'],
+            'detail'     => $code,
+            'created_at' => (string) $row['last_at'],
+            'href'       => $page . '?' . http_build_query(['q' => $code]),
+        ];
+    }
+
+    return $items;
 }
 
 function fetchSidebarActionCounts(PDO $pdo): array

@@ -377,6 +377,12 @@
     border-color: #ddd6fe;
 }
 
+.alcros-notif-item--requirement_reupload .alcros-notif-item__icon {
+    background: #e0f2fe;
+    color: #0284c7;
+    border-color: #bae6fd;
+}
+
 .alcros-notif-item--system .alcros-notif-item__icon {
     background: #fee2e2;
     color: #dc2626;

@@ -426,3 +426,8 @@
     opacity: 0.35;
     background: #fef2f2;
 }
+
+.admin-id-list.is-busy {
+    opacity: 0.6;
+    pointer-events: none;
+}

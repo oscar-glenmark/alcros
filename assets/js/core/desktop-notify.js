@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var OPERATIONAL = { pending_request: 1, appointment: 1, queue: 1 };
+    var OPERATIONAL = { pending_request: 1, appointment: 1, queue: 1, requirement_reupload: 1 };
 
     function staffRoot() {
         return document.getElementById('notif-wrapper') ||

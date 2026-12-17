@@ -170,6 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $backPath,
                         ]);
                         $appointmentId = (int) $pdo->lastInsertId();
+                        requirementUploadEnsureIdRows($pdo, REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $appointmentId);
                         requirementUploadInsertRows($pdo, REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $appointmentId, $reqItems, $reqPaths);
                         $pdo->commit();
 

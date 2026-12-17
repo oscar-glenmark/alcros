@@ -105,23 +105,33 @@
             '</div></li>';
     }
 
-    function render(section, payload, readOnly) {
-        var items = (payload && payload.items) || [];
-        if (!items.length) {
-            section.innerHTML = '';
-            section.classList.add('hidden');
-            return;
+    /** The IDs list rendered by id-preview.js in the same container (valid ID rows get review buttons there). */
+    function idListFor(section) {
+        var container = section && section.parentElement;
+        return container ? container.querySelector(':scope > .admin-id-list') : null;
+    }
+
+    function renderIdRows(section, idItems, readOnly) {
+        var list = idListFor(section);
+        if (!list || !idItems.length) return;
+        var ul = list.querySelector('.admin-req-uploads__list');
+        if (!ul) return;
+        ul.innerHTML = idItems.map(function (item) { return itemHtml(item, readOnly); }).join('');
+        if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+            lucide.createIcons({ nodes: [list] });
         }
-        var s = payload.summary || {};
-        var required = s.required || 0;
-        var acceptedRequired = required - (s.required_open || 0);
-        var pct = required ? Math.round((acceptedRequired / required) * 100) : 100;
-        var progress = required
-            ? acceptedRequired + ' of ' + required + ' required accepted'
-            : (s.accepted || 0) + ' of ' + items.length + ' accepted';
+    }
+
+    function render(section, payload, readOnly) {
+        var all = (payload && payload.items) || [];
+        var idItems = all.filter(function (item) { return item.is_id; });
+        var items = all.filter(function (item) { return !item.is_id; });
+        var s = payload && payload.summary ? payload.summary : {};
+
+        renderIdRows(section, idItems, readOnly);
 
         var notifyBar = '';
-        if (!readOnly && payload.can_notify && (s.reupload || 0) > 0) {
+        if (!readOnly && payload && payload.can_notify && (s.reupload || 0) > 0) {
             var unsent = s.reupload_unnotified || 0;
             notifyBar = '<div class="admin-req-uploads__notify">' +
                 '<span>' + (unsent
@@ -132,15 +142,40 @@
                 '</div>';
         }
 
+        if (!items.length && !notifyBar) {
+            section.innerHTML = '';
+            section.classList.add('hidden');
+            return;
+        }
+
+        var docsHtml = '';
+        if (items.length) {
+            var required = 0;
+            var acceptedRequired = 0;
+            var accepted = 0;
+            items.forEach(function (item) {
+                if (item.status === 'accepted') accepted++;
+                if (item.required) {
+                    required++;
+                    if (item.status === 'accepted') acceptedRequired++;
+                }
+            });
+            var pct = required ? Math.round((acceptedRequired / required) * 100) : 100;
+            var progress = required
+                ? acceptedRequired + ' of ' + required + ' required accepted'
+                : accepted + ' of ' + items.length + ' accepted';
+            docsHtml =
+                '<div class="admin-req-uploads__head">' +
+                '<span class="admin-req-uploads__title">Requirement documents</span>' +
+                '<span class="admin-req-uploads__progress">' + esc(progress) + '</span>' +
+                '</div>' +
+                '<div class="admin-req-uploads__bar"><span style="width:' + pct + '%"></span></div>';
+        }
+
         section.classList.remove('hidden');
-        section.innerHTML =
-            '<div class="admin-req-uploads__head">' +
-            '<span class="admin-req-uploads__title">Requirement documents</span>' +
-            '<span class="admin-req-uploads__progress">' + esc(progress) + '</span>' +
-            '</div>' +
-            '<div class="admin-req-uploads__bar"><span style="width:' + pct + '%"></span></div>' +
-            notifyBar +
-            '<ul class="admin-req-uploads__list">' + items.map(function (item) { return itemHtml(item, readOnly); }).join('') + '</ul>';
+        section.classList.toggle('is-notify-only', !items.length);
+        section.innerHTML = docsHtml + notifyBar +
+            (items.length ? '<ul class="admin-req-uploads__list">' + items.map(function (item) { return itemHtml(item, readOnly); }).join('') + '</ul>' : '');
 
         if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
             lucide.createIcons({ nodes: [section] });
@@ -232,7 +267,7 @@
             if (authToken()) fd.set('alcros_auth', authToken());
         }
 
-        section.classList.add('is-busy');
+        setBusy(section, true);
         return fetch(API, {
             method: 'POST',
             body: fd,
@@ -243,7 +278,7 @@
                 return res.json().catch(function () { return { ok: false, error: 'Could not save. Please try again.' }; });
             })
             .then(function (data) {
-                section.classList.remove('is-busy');
+                setBusy(section, false);
                 if (!data || data.ok === false) {
                     showResult('error', (data && (data.error || data.message)) || 'Could not save. Please try again.');
                     return;
@@ -258,7 +293,7 @@
                 }
             })
             .catch(function () {
-                section.classList.remove('is-busy');
+                setBusy(section, false);
                 showResult('error', 'Could not save. Please check your connection and try again.');
             });
     }
@@ -276,6 +311,19 @@
         var reason = global.prompt(msg + ' (' + QUICK_REASONS.join(', ') + ')', QUICK_REASONS[0]);
         reason = reason ? String(reason).trim() : '';
         return Promise.resolve(QUICK_REASONS.indexOf(reason) !== -1 ? reason : '');
+    }
+
+    function sectionForButton(btn) {
+        var section = btn.closest('.admin-req-uploads');
+        if (section) return section;
+        var list = btn.closest('.admin-id-list');
+        return list && list.parentElement ? list.parentElement.querySelector(':scope > .admin-req-uploads') : null;
+    }
+
+    function setBusy(section, busy) {
+        section.classList.toggle('is-busy', busy);
+        var list = idListFor(section);
+        if (list) list.classList.toggle('is-busy', busy);
     }
 
     document.addEventListener('click', function (e) {
@@ -297,7 +345,7 @@
 
         var btn = e.target.closest('[data-req-review]');
         if (!btn) return;
-        var section = btn.closest('.admin-req-uploads');
+        var section = sectionForButton(btn);
         if (!section || section.classList.contains('is-busy')) return;
         e.preventDefault();
         e.stopPropagation();

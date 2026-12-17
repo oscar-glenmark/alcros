@@ -1,14 +1,15 @@
 -- ALCROS Civil Registry System - MySQL Schema
 -- Import via phpMyAdmin or: mysql -u root < database/alcros.sql
 --
--- Table groups (20 tables):
+-- Table groups (22 tables):
 --   staff, staff_resource_locks
---   document_requests, request_status_history
+--   document_requests, request_status_history, citizen_requirement_uploads
 --   appointments, appointment_follow_ups
 --   queue_tickets, queue_announcements
 --   civil_records, birth/death/marriage_record_details, civil_record_updates
 --   print_templates, print_fields, print_jobs
 --   delivery_logs, activity_logs, system_settings, system_errors
+--   records_import_jobs
 --
 -- ═══════════════════════════════════════════════════════════════════════════
 -- LOGICAL DATA MODEL (relationships with and without MySQL FOREIGN KEY)
@@ -41,6 +42,17 @@
 --   [FK]    request_id → document_requests.id ON DELETE CASCADE
 --   [logic] tracking_code copies document_requests.tracking_code (lookup without JOIN)
 --   [FK]    changed_by → staff.staff_id ON DELETE SET NULL
+-- citizen_requirement_uploads
+--   [logic] (owner_type, owner_id) polymorphic parent (cannot be one FK in MySQL):
+--            • request     → document_requests.id (certificate request wizard)
+--            • appointment → appointments.id (standalone special-service booking)
+--            A visit appointment linked by tracking_code uses its request's rows.
+--   [logic] req_key 'id_front' / 'id_back' - valid ID rows; file_path matches the owner's
+--            id_front_path / id_back_path (a citizen re-upload updates both)
+--   [logic] reviewed_by → staff.staff_id (no FK; review history kept if staff is removed)
+--   [none]  status: pending (not reviewed), accepted, reupload (staff asked again), missing
+--   [none]  notified_at - re-upload email/SMS sent; reuploaded_at - citizen uploaded again
+--   [none]  Rows and files deleted by PHP when the owner is purged (no CASCADE)
 --
 -- ── Appointments ────────────────────────────────────────────────────────────
 -- appointments
@@ -91,11 +103,16 @@
 -- system_errors
 --   [none]  Admin alert inbox; href may point to settings URLs (not a DB relation)
 --
+-- ── Background jobs ───────────────────────────────────────────────────────
+-- records_import_jobs
+--   [logic] staff_id → staff.staff_id (no FK; job owner for Records > Import)
+--
 -- ── Cross-module links (application level) ──────────────────────────────────
 --   document_requests.tracking_code ←→ appointments.tracking_code (optional 1:1 style link)
 --   document_requests.civil_record_id → civil_records.id (optional N:1)
 --   Notifications UI reads live from document_requests, appointments, queue_tickets,
---   and system_errors - not from a separate notifications table.
+--   citizen_requirement_uploads (re-uploaded documents), and system_errors -
+--   not from a separate notifications table.
 --
 -- ═══════════════════════════════════════════════════════════════════════════
 
@@ -673,8 +690,11 @@ CREATE TABLE IF NOT EXISTS records_import_jobs (
 ) ENGINE=InnoDB;
 
 
--- Requirement document uploads (citizen request wizard and special service booking). Created on first use too (includes/requirement_uploads.php).
--- owner_type 'request' -> document_requests.id, 'appointment' -> appointments.id. status: pending, accepted, reupload, missing.
+-- Requirement documents and valid IDs reviewed by staff (citizen request wizard and special service booking).
+-- Created on first use too (includes/requirement_uploads.php).
+-- owner_type 'request' -> document_requests.id, 'appointment' -> appointments.id.
+-- req_key: document key, or 'id_front' / 'id_back' for the valid ID. status: pending, accepted, reupload, missing.
+-- staff_note: re-upload reason. notified_at: citizen told to re-upload. reuploaded_at: citizen uploaded again.
 CREATE TABLE IF NOT EXISTS citizen_requirement_uploads (
     id INT AUTO_INCREMENT PRIMARY KEY,
     owner_type VARCHAR(20) NOT NULL,
@@ -691,4 +711,4 @@ CREATE TABLE IF NOT EXISTS citizen_requirement_uploads (
     reuploaded_at DATETIME DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_req_uploads_owner (owner_type, owner_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB;

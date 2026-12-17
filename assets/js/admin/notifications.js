@@ -6,6 +6,7 @@
         ready_pickup:    { icon: 'circle-check', label: 'Ready for pickup' },
         queue:           { icon: 'users', label: 'Queue' },
         appointment:     { icon: 'calendar', label: 'Appointment' },
+        requirement_reupload: { icon: 'file-up', label: 'Re-uploaded' },
         system:          { icon: 'alert-triangle', label: 'System' }
     };
 
@@ -24,7 +25,7 @@
     function filterForPortalRole(all, roleOverride) {
         var role = roleOverride || portalRole();
         var isAdmin = role === 'administrator';
-        var operational = { pending_request: 1, ready_pickup: 1, queue: 1, appointment: 1 };
+        var operational = { pending_request: 1, ready_pickup: 1, queue: 1, appointment: 1, requirement_reupload: 1 };
 
         return (all || []).filter(function (n) {
             var type = n && n.type ? String(n.type) : '';

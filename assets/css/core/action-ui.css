@@ -696,3 +696,12 @@ body.alcros-loading-open {
     background-color: #fff;
     cursor: pointer;
 }
+
+/* Optional note under a reason list (re-upload request) */
+.alcros-confirm-modal__note-label {
+    margin-top: 0.75rem;
+}
+
+.alcros-confirm-modal__note-label.hidden {
+    display: none;
+}

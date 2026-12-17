@@ -176,3 +176,51 @@
 .citizen-req-upload__rep input {
     margin-top: 0.15rem;
 }
+
+/* Booking: "Who is this document for?" (Myself / Someone else) */
+.citizen-req-rep {
+    margin-bottom: 0.75rem;
+}
+
+.citizen-req-rep.hidden {
+    display: none;
+}
+
+.citizen-req-rep__options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.5rem;
+}
+
+.citizen-req-rep__option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.72);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.citizen-req-rep__option:hover {
+    border-color: #93c5fd;
+}
+
+.citizen-req-rep__option:has(input:checked) {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.citizen-req-rep__option input {
+    margin-top: 0.15rem;
+}
+
+.citizen-req-rep__option input.is-invalid {
+    outline: 2px solid #dc2626;
+    outline-offset: 1px;
+}

@@ -249,8 +249,8 @@
         }
     }
 
-    function postReview(section, uploadId, status, note) {
-        return postFields(section, { upload_id: String(uploadId), status: status, note: note || '' });
+    function postReview(section, uploadId, status, note, noteDetail) {
+        return postFields(section, { upload_id: String(uploadId), status: status, note: note || '', note_detail: noteDetail || '' });
     }
 
     function postFields(section, fields) {
@@ -298,6 +298,9 @@
             });
     }
 
+    var NOTE_MAX = 150;
+
+    /** Resolves { reason, note } (reason from the fixed list, optional note for the citizen), or null when cancelled. */
     function askReason() {
         var msg = 'Why does this document need to be uploaded again?';
         if (global.AlcrosConfirm && typeof global.AlcrosConfirm.askWithReason === 'function') {
@@ -305,12 +308,22 @@
                 label: 'Reason for re-upload',
                 placeholder: 'Choose a reason',
                 choices: QUICK_REASONS,
+                note: {
+                    label: 'Note to the citizen (optional)',
+                    placeholder: 'e.g. The date of birth is cut off. Please include the whole page.',
+                    maxLength: NOTE_MAX
+                },
                 okLabel: 'Save'
+            }).then(function (result) {
+                if (!result || !result.reason) return null;
+                return { reason: String(result.reason), note: String(result.note || '').slice(0, NOTE_MAX) };
             });
         }
         var reason = global.prompt(msg + ' (' + QUICK_REASONS.join(', ') + ')', QUICK_REASONS[0]);
         reason = reason ? String(reason).trim() : '';
-        return Promise.resolve(QUICK_REASONS.indexOf(reason) !== -1 ? reason : '');
+        if (QUICK_REASONS.indexOf(reason) === -1) return Promise.resolve(null);
+        var extra = global.prompt('Note to the citizen (optional)', '') || '';
+        return Promise.resolve({ reason: reason, note: String(extra).trim().slice(0, NOTE_MAX) });
     }
 
     function sectionForButton(btn) {
@@ -353,9 +366,9 @@
         var status = btn.getAttribute('data-req-review');
         var uploadId = btn.getAttribute('data-req-id');
         if (status === 'reupload') {
-            askReason().then(function (reason) {
-                if (!reason) return;
-                postReview(section, uploadId, status, reason);
+            askReason().then(function (picked) {
+                if (!picked) return;
+                postReview(section, uploadId, status, picked.reason, picked.note);
             });
             return;
         }

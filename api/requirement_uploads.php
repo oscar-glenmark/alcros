@@ -2,7 +2,7 @@
 /**
  * Staff: list and review a citizen's requirement document uploads.
  * GET  ?context=request|appointment&id=N
- * POST context, id, upload_id, status (accepted|reupload|pending), note
+ * POST context, id, upload_id, status (accepted|reupload|pending), note (reason from the list), note_detail (optional)
  * POST context, id, action=notify  (email / SMS the citizen the re-upload list and link)
  */
 require_once __DIR__ . '/../includes/auth.php';
@@ -93,6 +93,11 @@ try {
         }
         if ($status === 'reupload' && !in_array($note, requirementUploadReuploadReasons(), true)) {
             apiError('Please choose a reason from the list.', 422);
+        }
+        // Optional note to the citizen, saved after the reason ("Reason - note").
+        $noteDetail = requirementUploadCleanStaffNote((string) ($_POST['note_detail'] ?? ''));
+        if ($status === 'reupload' && $noteDetail !== '') {
+            $note .= ' - ' . $noteDetail;
         }
 
         $stmt = $pdo->prepare(

@@ -24,7 +24,8 @@
         var form = root.closest('form');
         var section = root.querySelector('[data-req-uploads-section]');
         var repWrap = root.querySelector('[data-req-rep-wrap]');
-        var repToggle = root.querySelector('[data-req-rep-toggle]');
+        // "Myself" (0) / "Someone else" (1) radios; required only while the chosen service allows a representative.
+        var repInputs = root.querySelectorAll('[data-req-rep-toggle]');
         var repServices = String(root.getAttribute('data-rep-services') || '').split(',').filter(Boolean);
         var serviceSelect = form ? form.querySelector('#appointmentServiceSelect') : null;
 
@@ -43,11 +44,12 @@
             var service = currentService();
             var allowsRep = repServices.indexOf(service) !== -1;
             if (repWrap) repWrap.classList.toggle('hidden', !allowsRep);
-            if (repToggle) {
-                repToggle.disabled = !allowsRep;
-                if (!allowsRep) repToggle.checked = false;
-            }
-            var rep = allowsRep && repToggle && repToggle.checked ? '1' : '0';
+            var rep = '0';
+            repInputs.forEach(function (input) {
+                input.disabled = !allowsRep;
+                if (!allowsRep) input.checked = false;
+                if (allowsRep && input.checked && input.value === '1') rep = '1';
+            });
             var key = service + '|' + currentPsaType(service) + '|' + rep;
 
             var anyActive = false;
@@ -65,7 +67,39 @@
                 select.addEventListener('change', sync);
             });
         }
-        if (repToggle) repToggle.addEventListener('change', sync);
+        repInputs.forEach(function (input) {
+            // Browser validation (no choice yet): show the message under the choice, like the other fields.
+            input.addEventListener('invalid', function () {
+                var wrap = input.closest('[data-req-rep-wrap]');
+                if (!wrap) return;
+                var err = wrap.querySelector('.citizen-field-error');
+                if (!err) {
+                    err = document.createElement('p');
+                    err.className = 'citizen-field-error';
+                    err.setAttribute('role', 'alert');
+                    wrap.appendChild(err);
+                }
+                err.textContent = 'Choose who this document is for (Myself or Someone else).';
+                err.classList.remove('hidden');
+                repInputs.forEach(function (other) {
+                    other.classList.add('is-invalid');
+                    other.setAttribute('aria-invalid', 'true');
+                });
+            });
+            input.addEventListener('change', function () {
+                sync();
+                var wrap = input.closest('[data-req-rep-wrap]');
+                var err = wrap ? wrap.querySelector('.citizen-field-error') : null;
+                if (err) {
+                    err.textContent = '';
+                    err.classList.add('hidden');
+                }
+                repInputs.forEach(function (other) {
+                    other.classList.remove('is-invalid');
+                    other.removeAttribute('aria-invalid');
+                });
+            });
+        });
         sync();
     }
 

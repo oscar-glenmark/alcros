@@ -52,6 +52,9 @@ function ensureRequirementUploadsTable(PDO $pdo): void
 }
 
 /** @return array{key: string, label: string, hint: string, required: bool} */
+/** Examples of accepted valid IDs, shown under every valid ID upload. */
+const REQUIREMENT_UPLOAD_ID_EXAMPLES = 'e.g. National ID (PhilSys), Driver\'s License, Passport, UMID, PRC ID, Postal ID, Voter\'s ID, or Senior Citizen ID.';
+
 function requirementUploadItem(string $key, string $label, bool $required, string $hint = ''): array
 {
     return ['key' => $key, 'label' => $label, 'hint' => $hint, 'required' => $required];
@@ -64,12 +67,12 @@ function requirementUploadCertificateChecklist(string $documentType, string $rel
     $opt = static fn (string $k, string $l, string $h = ''): array => requirementUploadItem($k, $l, false, $h);
 
     $authLetterOwner = $req('authorization_letter', 'Authorization letter or SPA', 'Signed by the document owner. States the document, number of copies, and purpose.');
-    $ownerId = $req('owner_valid_id', 'Valid ID of the document owner', 'Name and signature must match the authorization letter.');
+    $ownerId = $req('owner_valid_id', 'Valid ID of the document owner', 'Name and signature must match the authorization letter. ' . REQUIREMENT_UPLOAD_ID_EXAMPLES);
 
     $map = [
         'birth' => [
             'parent' => [
-                $opt('proof_relationship', 'Proof of parent-child relationship', 'Optional. Parents are already named on the birth record.'),
+                $req('proof_relationship', 'Proof of parent-child relationship', 'A document that names you as the parent, for example the child\'s baptismal certificate or school record.'),
             ],
             'legal_spouse' => [
                 $req('marriage_certificate', 'Marriage certificate', 'Proof that you are the legal spouse.'),
@@ -78,7 +81,7 @@ function requirementUploadCertificateChecklist(string $documentType, string $rel
                 $req('own_birth_certificate', 'Your birth certificate', 'Shows the document owner as your parent.'),
             ],
             'other_relative' => [
-                $opt('proof_authority', 'Proof of legal authority', 'Optional. For example an SPA, court order, or guardianship papers. LCRO staff will verify.'),
+                $req('proof_authority', 'Proof of legal authority', 'For example an SPA, court order, or guardianship papers. LCRO staff will verify.'),
             ],
             'non_family_representative' => [$authLetterOwner, $ownerId],
         ],
@@ -93,14 +96,14 @@ function requirementUploadCertificateChecklist(string $documentType, string $rel
                 $req('own_birth_certificate', 'Your birth certificate', 'Shows the deceased as your parent.'),
             ],
             'sibling' => [
-                $opt('proof_kinship', 'Affidavit of Kinship or proof of relationship', 'Optional. LCRO staff will verify if you qualify as nearest surviving kin.'),
+                $req('proof_kinship', 'Affidavit of Kinship or proof of relationship', 'LCRO staff will verify if you qualify as nearest surviving kin.'),
             ],
             'other_relative' => [
-                $opt('proof_kinship', 'Affidavit of Kinship or proof of relationship', 'Optional. LCRO staff will verify if you qualify as nearest surviving kin.'),
+                $req('proof_kinship', 'Affidavit of Kinship or proof of relationship', 'LCRO staff will verify if you qualify as nearest surviving kin.'),
             ],
             'non_family_representative' => [
                 $req('authorization_letter', 'Authorization letter or SPA', 'From the spouse, child, or parent of the deceased.'),
-                $req('authorizer_valid_id', 'Valid ID of the person who authorized you', 'Name and signature must match the authorization letter.'),
+                $req('authorizer_valid_id', 'Valid ID of the person who authorized you', 'Name and signature must match the authorization letter. ' . REQUIREMENT_UPLOAD_ID_EXAMPLES),
             ],
         ],
         'marriage' => [
@@ -112,11 +115,11 @@ function requirementUploadCertificateChecklist(string $documentType, string $rel
             ],
             'other_relative' => [
                 $req('authorization_letter', 'Authorization letter or SPA', 'Signed by the husband or wife.'),
-                $req('owner_valid_id', 'Valid ID of the husband or wife', 'Name and signature must match the authorization letter.'),
+                $req('owner_valid_id', 'Valid ID of the husband or wife', 'Name and signature must match the authorization letter. ' . REQUIREMENT_UPLOAD_ID_EXAMPLES),
             ],
             'non_family_representative' => [
                 $req('authorization_letter', 'Authorization letter or SPA', 'Signed by the husband or wife.'),
-                $req('owner_valid_id', 'Valid ID of the husband or wife', 'Name and signature must match the authorization letter.'),
+                $req('owner_valid_id', 'Valid ID of the husband or wife', 'Name and signature must match the authorization letter. ' . REQUIREMENT_UPLOAD_ID_EXAMPLES),
             ],
         ],
     ];
@@ -194,19 +197,19 @@ function requirementUploadServiceChecklist(string $serviceSlug, string $psaTypeK
             return [
                 $req('child_birth_certificate', 'Child\'s birth certificate'),
                 $req('admission_paternity', 'Affidavit of Admission of Paternity or Private Handwritten Instrument'),
-                $req('father_valid_id', 'Father\'s valid ID'),
+                $req('father_valid_id', 'Father\'s valid ID', REQUIREMENT_UPLOAD_ID_EXAMPLES),
                 $opt('ausf', 'AUSF (Affidavit to Use the Surname of the Father)', 'If the child will use the father\'s surname. A child aged 7 to 17 signs it.'),
-                $opt('mother_valid_id', 'Mother\'s valid ID'),
+                $opt('mother_valid_id', 'Mother\'s valid ID', REQUIREMENT_UPLOAD_ID_EXAMPLES),
             ];
         case 'cenomar':
             return $forSomeoneElse ? [
                 $req('authorization_letter', 'Authorization letter or SPA', 'Signed by the document owner.'),
-                $req('owner_valid_id', 'Valid ID of the document owner', 'Name and signature must match the authorization letter.'),
+                $req('owner_valid_id', 'Valid ID of the document owner', 'Name and signature must match the authorization letter. ' . REQUIREMENT_UPLOAD_ID_EXAMPLES),
             ] : [];
         case 'cenodeath':
             return $forSomeoneElse ? [
                 $req('authorization_letter', 'Authorization letter or SPA', 'Signed by the person who authorized you.'),
-                $req('authorizer_valid_id', 'Valid ID of the person who authorized you', 'Name and signature must match the authorization letter.'),
+                $req('authorizer_valid_id', 'Valid ID of the person who authorized you', 'Name and signature must match the authorization letter. ' . REQUIREMENT_UPLOAD_ID_EXAMPLES),
             ] : [];
         case 'request-psa-documents':
             if (!$forSomeoneElse) {
@@ -215,13 +218,13 @@ function requirementUploadServiceChecklist(string $serviceSlug, string $psaTypeK
             if ($psaTypeKey === 'psa-death') {
                 return [
                     $req('proof_relationship', 'Proof of relationship or authorization', 'Your marriage or birth certificate showing your relationship to the deceased, or an authorization letter from the spouse, child, or parent.'),
-                    $opt('authorizer_valid_id', 'Valid ID of the person who authorized you', 'Only if you were authorized by the spouse, child, or parent.'),
+                    $opt('authorizer_valid_id', 'Valid ID of the person who authorized you', 'Only if you were authorized by the spouse, child, or parent. ' . REQUIREMENT_UPLOAD_ID_EXAMPLES),
                 ];
             }
             if ($psaTypeKey === 'psa-birth' || $psaTypeKey === 'psa-marriage') {
                 return [
                     $req('authorization_letter', 'Authorization letter or SPA', 'Signed by the document owner. States the document, number of copies, and purpose.'),
-                    $req('owner_valid_id', 'Valid ID of the document owner', 'Name and signature must match the authorization letter.'),
+                    $req('owner_valid_id', 'Valid ID of the document owner', 'Name and signature must match the authorization letter. ' . REQUIREMENT_UPLOAD_ID_EXAMPLES),
                 ];
             }
 
@@ -367,9 +370,40 @@ function requirementUploadIdKeys(): array
     return ['id_front' => 'Valid ID (front)', 'id_back' => 'Valid ID (back)'];
 }
 
+/** Row key of the "selfie holding the valid ID" photo (booking only; no owner column, the row holds the file). */
+const REQUIREMENT_UPLOAD_SELFIE_KEY = 'id_selfie';
+const REQUIREMENT_UPLOAD_SELFIE_LABEL = 'Selfie holding the valid ID';
+
+/** Valid ID rows shown in the IDs section for staff review: front, back, and the selfie. */
 function requirementUploadIsIdKey(string $key): bool
 {
-    return array_key_exists($key, requirementUploadIdKeys());
+    return array_key_exists($key, requirementUploadIdKeys()) || $key === REQUIREMENT_UPLOAD_SELFIE_KEY;
+}
+
+/** Save the selfie photo (JPG, PNG or WEBP only, 5 MB). Returns the stored path or null. */
+function requirementUploadSaveSelfie(array $file): ?string
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || empty($file['tmp_name'])) {
+        return null;
+    }
+    $mime = @mime_content_type((string) $file['tmp_name']);
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        return null;
+    }
+
+    return saveIdUpload($file, 'selfie');
+}
+
+/** Selfie review row, added right after the ID rows so it lists under them. */
+function requirementUploadInsertSelfieRow(PDO $pdo, string $ownerType, int $ownerId, string $path): void
+{
+    if ($ownerId <= 0 || $path === '') {
+        return;
+    }
+    $pdo->prepare(
+        "INSERT INTO citizen_requirement_uploads (owner_type, owner_id, req_key, label, is_required, file_path, status)
+         VALUES (?, ?, ?, ?, 1, ?, 'pending')"
+    )->execute([$ownerType, $ownerId, REQUIREMENT_UPLOAD_SELFIE_KEY, REQUIREMENT_UPLOAD_SELFIE_LABEL, $path]);
 }
 
 function requirementUploadOwnerTable(string $ownerType): string
@@ -413,7 +447,7 @@ function requirementUploadFetchRows(PDO $pdo, string $ownerType, int $ownerId): 
     requirementUploadEnsureIdRows($pdo, $ownerType, $ownerId);
     $stmt = $pdo->prepare(
         "SELECT * FROM citizen_requirement_uploads WHERE owner_type = ? AND owner_id = ?
-         ORDER BY (req_key IN ('id_front', 'id_back')) DESC, id ASC"
+         ORDER BY (req_key IN ('id_front', 'id_back', 'id_selfie')) DESC, id ASC"
     );
     $stmt->execute([$ownerType, $ownerId]);
 
@@ -424,6 +458,28 @@ function requirementUploadFetchRows(PDO $pdo, string $ownerType, int $ownerId): 
 function requirementUploadReuploadReasons(): array
 {
     return ['Blurry or unreadable', 'Wrong document', 'Incomplete or cut off', 'Expired', 'Name does not match'];
+}
+
+/** Staff note to the citizen: one line, no links, at most 150 characters. */
+function requirementUploadCleanStaffNote(string $text): string
+{
+    $text = preg_replace('~\b(?:https?://|www\.)\S*~iu', '', strip_tags($text)) ?? '';
+    $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+
+    return trim(mb_substr($text, 0, 150));
+}
+
+/** The list reason at the start of a saved note ("Reason - note"), for short messages like SMS. */
+function requirementUploadReasonOnly(string $savedNote): string
+{
+    $savedNote = trim($savedNote);
+    foreach (requirementUploadReuploadReasons() as $reason) {
+        if ($savedNote === $reason || str_starts_with($savedNote, $reason . ' - ')) {
+            return $reason;
+        }
+    }
+
+    return $savedNote;
 }
 
 /** @return array<string, int> */
@@ -700,7 +756,7 @@ function requirementUploadPendingReupload(PDO $pdo, string $ownerType, int $owne
         $stmt = $pdo->prepare(
             "SELECT id, req_key, label, staff_note FROM citizen_requirement_uploads
              WHERE owner_type = ? AND owner_id = ? AND status = 'reupload'
-             ORDER BY (req_key IN ('id_front', 'id_back')) DESC, id ASC"
+             ORDER BY (req_key IN ('id_front', 'id_back', 'id_selfie')) DESC, id ASC"
         );
         $stmt->execute([$ownerType, $ownerId]);
 
@@ -761,7 +817,7 @@ function requirementUploadNotifyReupload(PDO $pdo, string $ownerType, int $owner
         $message = smsComposeCitizenMessage([
             smsCitizenGreeting($contact),
             'Please re-upload: ' . implode(', ', $labels) . '.',
-            count($items) === 1 && trim((string) ($items[0]['staff_note'] ?? '')) !== '' ? 'Reason: ' . trim((string) $items[0]['staff_note']) . '.' : '',
+            count($items) === 1 && trim((string) ($items[0]['staff_note'] ?? '')) !== '' ? 'Reason: ' . requirementUploadReasonOnly((string) $items[0]['staff_note']) . '.' : '',
         ], 'Open Track Request, code ' . $code . '.');
         $smsSent = sendCitizenSms((string) $contact['phone'], $message, 'requirement_reupload', $code);
     }

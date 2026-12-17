@@ -140,6 +140,8 @@
                 setFieldError(el, idUploadErrorMessage(el));
             } else if (el.type === 'file') {
                 setFieldError(el, 'An error occurred. ' + label + ' is required.');
+            } else if (el.type === 'radio') {
+                setFieldError(el, 'Choose ' + label.charAt(0).toLowerCase() + label.slice(1) + '.');
             } else if (el.tagName === 'SELECT') {
                 setFieldError(el, 'Select ' + label.toLowerCase() + '.');
             } else if (el.pattern && String(el.value || '').trim() !== '') {
@@ -732,6 +734,8 @@
                     phone: 'Cellphone number',
                     id_front: 'Front side of your valid ID',
                     id_back: 'Back side of your valid ID',
+                    id_selfie: 'Selfie holding your valid ID',
+                    for_someone_else: 'Who this document is for (Myself or Someone else)',
                     first_name: 'First name',
                     last_name: 'Last name',
                     service: 'Service type',

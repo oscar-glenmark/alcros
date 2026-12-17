@@ -53,8 +53,13 @@ $time        = is_string($_POST['appointment_time'] ?? null) ? $_POST['appointme
 $notifyEmail = isset($_POST['notify_email']) && (string) $_POST['notify_email'] === '1';
 $notifySms   = isset($_POST['notify_sms']) && (string) $_POST['notify_sms'] === '1';
 $gmailVerified = isGmailVerifiedInSession($email);
-$forSomeoneElse = isset($_POST['for_someone_else']) && (string) $_POST['for_someone_else'] === '1'
-    && requirementUploadServiceAllowsRepresentative($service);
+$serviceAllowsRep = requirementUploadServiceAllowsRepresentative($service);
+// "Myself" (0) or "Someone else" (1); must be chosen for services that allow a representative.
+$repChoice = isset($_POST['for_someone_else']) && in_array((string) $_POST['for_someone_else'], ['0', '1'], true)
+    ? (string) $_POST['for_someone_else']
+    : '';
+$forSomeoneElse = $serviceAllowsRep && $repChoice === '1';
+$selfiePath = null;
 $reqPsaTypeKey = '';
 if ($isPsaDocumentsBooking && $serviceType !== '') {
     $reqPsaTypeKey = (string) (array_search($serviceType, $psaDocumentTypes, true) ?: '');
@@ -90,6 +95,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'An error occurred. Please upload the required valid ID (front side).';
     } elseif (empty($_FILES['id_back']['name'])) {
         $error = 'An error occurred. Please upload the required valid ID (back side).';
+    } elseif (empty($_FILES['id_selfie']['name'])) {
+        $error = 'An error occurred. Please upload a selfie holding your valid ID.';
+    } elseif ($serviceAllowsRep && $repChoice === '') {
+        $error = 'Please choose who this document is for: Myself or Someone else.';
     } else {
         $frontPath = saveIdUpload($_FILES['id_front'] ?? [], 'front');
         $backPath = null;
@@ -104,10 +113,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($error === null) {
+            $selfiePath = requirementUploadSaveSelfie($_FILES['id_selfie'] ?? []);
+            if ($selfiePath === null) {
+                $error = 'An error occurred. Invalid selfie photo. Use a JPG, PNG, or WEBP photo up to 5 MB.';
+                deleteIdUploadFiles($frontPath, $backPath);
+            }
+        }
+
+        if ($error === null) {
             $reqItems = requirementUploadServiceChecklist($service, $reqPsaTypeKey, $forSomeoneElse);
             $reqSave = requirementUploadSavePosted($reqItems);
             if ($reqSave['error'] !== null) {
-                deleteIdUploadFiles($frontPath, $backPath);
+                deleteIdUploadFiles($frontPath, $backPath, $selfiePath);
                 $error = $reqSave['error'];
             } else {
                 $reqPaths = $reqSave['paths'];
@@ -121,16 +138,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 $pdo = getDB();
                 ensureCitizenNotifyColumns($pdo);
-                if ($reqItems !== []) {
-                    ensureRequirementUploadsTable($pdo);
-                }
+                // Always: the ID and selfie review rows are written inside the transaction (no DDL there).
+                ensureRequirementUploadsTable($pdo);
 
                 if (!acquireAppointmentDayLock($pdo, $date, 10, 'standalone')) {
-                    deleteIdUploadFiles($frontPath, $backPath, ...$reqNewPaths);
+                    deleteIdUploadFiles($frontPath, $backPath, $selfiePath, ...$reqNewPaths);
                     $error = 'This date is busy with other bookings. Please try again in a moment.';
                 } elseif (!acquireAppointmentSlotLock($pdo, $date, $time, 10, 'standalone')) {
                     releaseAppointmentDayLock($pdo, $date, 'standalone');
-                    deleteIdUploadFiles($frontPath, $backPath, ...$reqNewPaths);
+                    deleteIdUploadFiles($frontPath, $backPath, $selfiePath, ...$reqNewPaths);
                     $error = 'This time slot is being booked by someone else. Please choose another time.';
                 } else {
                     $dayLocked = true;
@@ -140,7 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $bookingError = validateAppointmentBooking($pdo, $date, $time, $email, true, 'standalone');
                     if ($bookingError !== null) {
                         $pdo->rollBack();
-                        deleteIdUploadFiles($frontPath, $backPath, ...$reqNewPaths);
+                        deleteIdUploadFiles($frontPath, $backPath, $selfiePath, ...$reqNewPaths);
                         $error = $bookingError;
                     } else {
                         ensureVisitSlotAvailableForWrite($pdo, $date, $time, null, null, true, 'standalone');
@@ -171,6 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ]);
                         $appointmentId = (int) $pdo->lastInsertId();
                         requirementUploadEnsureIdRows($pdo, REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $appointmentId);
+                        requirementUploadInsertSelfieRow($pdo, REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $appointmentId, (string) $selfiePath);
                         requirementUploadInsertRows($pdo, REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $appointmentId, $reqItems, $reqPaths);
                         $pdo->commit();
 
@@ -211,7 +228,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (isset($pdo) && $pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                deleteIdUploadFiles($frontPath, $backPath, ...$reqNewPaths);
+                deleteIdUploadFiles($frontPath, $backPath, $selfiePath, ...$reqNewPaths);
                 error_log('ALCROS book_appointment: ' . $e->getMessage());
                 $error = 'Could not book appointment. ' . dbConnectionHelpMessage();
             } finally {
@@ -242,7 +259,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?= publicStylesheet('id-upload') ?>
     <?= publicStylesheet('back-home') ?>
 </head>
-<body class="citizen-site citizen-portal citizen-mobile-tabbar-compact" data-gmail-form="bookAppointmentForm">
+<body class="citizen-site citizen-portal citizen-mobile-tabbar-compact" data-gmail-form="bookAppointmentForm" data-file-input-labels="idFront,idBack,idSelfie">
 
     <header class="citizen-site-header">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -487,7 +504,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="tel" name="phone" required placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" value="<?= htmlspecialchars($phone) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
             </div>
             <div>
-                <label class="text-[11px] font-bold mb-2 block">Upload Valid IDs (National ID / Driver's License) <span class="citizen-required-mark" aria-hidden="true">*</span></label>
+                <label class="text-[11px] font-bold mb-2 block">Upload Valid IDs (e.g. National ID, Driver's License) <span class="citizen-required-mark" aria-hidden="true">*</span></label>
+                <p class="text-[10px] text-gray-500 -mt-1 mb-2">Accepted: National ID (PhilSys), Driver's License, Passport, UMID, PRC ID, Postal ID, Voter's ID, or Senior Citizen ID. Upload the front and back.</p>
                 <div class="grid grid-cols-2 gap-4">
                     <label class="citizen-id-upload" data-id-upload>
                         <input type="file" name="id_front" accept="image/*,.pdf" class="hidden<?= !empty($idUploadErrors['front']) ? ' is-invalid' : '' ?>" id="idFront" required<?= !empty($idUploadErrors['front']) ? ' aria-invalid="true"' : '' ?>>
@@ -531,6 +549,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </label>
                 </div>
             </div>
+            <div>
+                <label class="text-[11px] font-bold mb-1 block">Selfie Holding Your Valid ID <span class="citizen-required-mark" aria-hidden="true">*</span></label>
+                <p class="text-[10px] text-gray-500 mb-2">Take a clear photo of your face while holding the same valid ID beside it. Your face and the name on the ID must both be readable. Staff use this to confirm the booking is really yours.</p>
+                <div class="grid grid-cols-2 gap-4">
+                    <label class="citizen-id-upload" data-id-upload>
+                        <input type="file" name="id_selfie" accept="image/jpeg,image/png,image/webp" class="hidden" id="idSelfie" required data-upload-label="Selfie holding your valid ID">
+                        <div class="citizen-id-upload__empty" data-id-upload-empty>
+                            <i data-lucide="camera" class="w-6 h-6 text-gray-300 mx-auto mb-2"></i>
+                            <p class="text-xs font-bold text-gray-600">Selfie with ID</p>
+                            <p class="text-[10px] text-gray-400 mt-1">Tap to upload or take a photo (JPG, PNG, or WEBP)</p>
+                        </div>
+                        <div class="citizen-id-upload__preview hidden" data-id-upload-preview>
+                            <span class="citizen-id-upload__side">Selfie</span>
+                            <img class="citizen-id-upload__image hidden" data-id-upload-image alt="Selfie with ID preview">
+                            <div class="citizen-id-upload__pdf hidden" data-id-upload-pdf>
+                                <i data-lucide="file-text" class="w-8 h-8 mx-auto mb-2 opacity-60"></i>
+                                <span>PDF uploaded</span>
+                            </div>
+                            <p class="citizen-id-upload__caption" data-id-upload-caption></p>
+                        </div>
+                    </label>
+                </div>
+            </div>
             <?php
             $reqRepServices = [];
             foreach ($appointmentServices as $reqSvc) {
@@ -540,10 +581,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             ?>
             <div data-req-uploads-root data-service="<?= htmlspecialchars($service) ?>" data-rep-services="<?= htmlspecialchars(implode(',', $reqRepServices)) ?>">
-                <label class="citizen-req-upload__rep hidden" data-req-rep-wrap>
-                    <input type="checkbox" name="for_someone_else" value="1" data-req-rep-toggle<?= $forSomeoneElse ? ' checked' : '' ?>>
-                    <span>I am booking for someone else (authorized representative)</span>
-                </label>
+                <div class="citizen-req-rep hidden" data-req-rep-wrap>
+                    <p class="text-[11px] font-bold mb-1">Who is this document for? <span class="citizen-required-mark" aria-hidden="true">*</span></p>
+                    <div class="grid citizen-req-rep__options" role="radiogroup" aria-label="Who is this document for?">
+                        <label class="citizen-req-rep__option">
+                            <input type="radio" name="for_someone_else" value="0" required data-req-rep-toggle<?= $repChoice === '0' ? ' checked' : '' ?>>
+                            <span>Myself</span>
+                        </label>
+                        <label class="citizen-req-rep__option">
+                            <input type="radio" name="for_someone_else" value="1" required data-req-rep-toggle<?= $repChoice === '1' ? ' checked' : '' ?>>
+                            <span>Someone else (I am an authorized representative)</span>
+                        </label>
+                    </div>
+                    <p class="text-[10px] text-gray-500 mt-1">Getting the document for another person? Choose Someone else, then upload the proof that you may get it for them (for example their authorization letter and valid ID).</p>
+                </div>
                 <div class="hidden" data-req-uploads-section>
                     <label class="text-[11px] font-bold mb-1 block">Supporting Documents</label>
                     <p class="text-[10px] text-gray-500 mb-3">Upload a clear photo or scan of each document so staff can check them before your visit. Bring the originals when you visit.</p>

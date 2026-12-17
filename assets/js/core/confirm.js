@@ -18,6 +18,9 @@
     var inputErrorEl = null;
     var okBtnEl = null;
     var inputRequired = false;
+    // Choice list with an extra optional note: resolves { reason, note } instead of a string.
+    var inputNoteMode = false;
+    var noteLabelEl = null;
 
     function hiddenValue(form, name) {
         var el = form.querySelector('[name="' + name + '"]');
@@ -208,8 +211,9 @@
                     '<p id="alcrosConfirmMessage" class="alcros-confirm-modal__message"></p>' +
                     '<div id="alcrosConfirmInputWrap" class="alcros-confirm-modal__input-wrap hidden">' +
                         '<label id="alcrosConfirmInputLabel" class="alcros-confirm-modal__input-label" for="alcrosConfirmInputField">Reason</label>' +
-                        '<textarea id="alcrosConfirmInputField" class="alcros-confirm-modal__input" rows="3" maxlength="2000"></textarea>' +
                         '<select id="alcrosConfirmInputSelect" class="alcros-confirm-modal__input alcros-confirm-modal__select hidden"></select>' +
+                        '<label id="alcrosConfirmNoteLabel" class="alcros-confirm-modal__input-label alcros-confirm-modal__note-label hidden" for="alcrosConfirmInputField">Note</label>' +
+                        '<textarea id="alcrosConfirmInputField" class="alcros-confirm-modal__input" rows="3" maxlength="2000"></textarea>' +
                         '<p id="alcrosConfirmInputError" class="alcros-confirm-modal__input-error hidden" role="alert"></p>' +
                     '</div>' +
                 '</div>' +
@@ -232,6 +236,7 @@
         inputSelectEl = modal.querySelector('#alcrosConfirmInputSelect');
         inputErrorEl = modal.querySelector('#alcrosConfirmInputError');
         var inputLabelEl = modal.querySelector('#alcrosConfirmInputLabel');
+        noteLabelEl = modal.querySelector('#alcrosConfirmNoteLabel');
 
         function onInputChange() {
             if (inputErrorEl) {
@@ -262,6 +267,11 @@
                     if (inputFieldEl) {
                         inputFieldEl.focus();
                     }
+                    return;
+                }
+                if (inputNoteMode) {
+                    var noteText = inputTextEl ? String(inputTextEl.value || '').trim() : '';
+                    closeInputModal({ reason: value, note: noteText });
                     return;
                 }
                 closeInputModal(value);
@@ -324,6 +334,15 @@
 
     function resetInputArea() {
         inputRequired = false;
+        inputNoteMode = false;
+        if (noteLabelEl) {
+            noteLabelEl.classList.add('hidden');
+        }
+        if (inputTextEl) {
+            inputTextEl.value = '';
+            inputTextEl.setAttribute('maxlength', '2000');
+            inputTextEl.removeAttribute('placeholder');
+        }
         if (inputWrapEl) {
             inputWrapEl.classList.add('hidden');
         }
@@ -392,6 +411,19 @@
                 inputTextEl.classList.add('hidden');
                 inputSelectEl.classList.remove('hidden');
                 inputFieldEl = inputSelectEl;
+                if (inputOptions.note) {
+                    // Optional free-text note under the list (the list stays required).
+                    inputNoteMode = true;
+                    inputTextEl.classList.remove('hidden');
+                    inputTextEl.setAttribute('maxlength', String(inputOptions.note.maxLength || 150));
+                    if (inputOptions.note.placeholder) {
+                        inputTextEl.setAttribute('placeholder', inputOptions.note.placeholder);
+                    }
+                    if (noteLabelEl) {
+                        noteLabelEl.textContent = inputOptions.note.label || 'Note (optional)';
+                        noteLabelEl.classList.remove('hidden');
+                    }
+                }
             } else if (inputOptions.placeholder) {
                 inputFieldEl.setAttribute('placeholder', inputOptions.placeholder);
             } else {
@@ -465,7 +497,8 @@
                 placeholder: options.placeholder || 'Explain why this is being rejected…',
                 required: options.required !== false,
                 okLabel: options.okLabel || 'Reject',
-                choices: Array.isArray(options.choices) ? options.choices : null
+                choices: Array.isArray(options.choices) ? options.choices : null,
+                note: options.note && typeof options.note === 'object' ? options.note : null
             });
         });
     }

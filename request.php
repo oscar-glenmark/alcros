@@ -923,7 +923,8 @@ $requestDocumentLabel = !empty($draft['document_type'])
                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="text-[11px] font-bold text-gray-700 mb-2 block">Upload Valid IDs (National ID / Driver's License) <span class="citizen-required-mark" aria-hidden="true">*</span></label>
+                    <label class="text-[11px] font-bold text-gray-700 mb-2 block">Upload Valid IDs (e.g. National ID, Driver's License) <span class="citizen-required-mark" aria-hidden="true">*</span></label>
+                    <p class="text-[10px] text-gray-500 -mt-1 mb-2">Accepted: National ID (PhilSys), Driver's License, Passport, UMID, PRC ID, Postal ID, Voter's ID, or Senior Citizen ID. Upload the front and back.</p>
                     <div class="grid grid-cols-2 gap-4">
                         <label class="citizen-id-upload" data-id-upload>
                             <input type="file" name="id_front" accept="image/*,.pdf" class="hidden<?= !empty($idUploadErrors['front']) ? ' is-invalid' : '' ?>" id="idFront" <?= empty($draft['id_front_path']) ? 'required' : '' ?><?= !empty($idUploadErrors['front']) ? ' aria-invalid="true"' : '' ?>>

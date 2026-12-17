@@ -118,7 +118,7 @@ if ($owner !== null) {
                     }
                     $update->execute([$path, $rowId]);
                     $rowKey = (string) ($row['req_key'] ?? '');
-                    if (requirementUploadIsIdKey($rowKey)) {
+                    if (array_key_exists($rowKey, requirementUploadIdKeys())) {
                         $column = $rowKey . '_path';
                         $ownerTable = requirementUploadOwnerTable($owner['owner_type']);
                         $pdo->prepare("UPDATE {$ownerTable} SET {$column} = ? WHERE id = ?")->execute([$path, $owner['owner_id']]);

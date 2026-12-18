@@ -279,6 +279,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
         $phone         = trim($_POST['phone'] ?? '');
         $notifyEmail = isset($_POST['notify_email']) && (string) $_POST['notify_email'] === '1';
         $notifySms   = isset($_POST['notify_sms']) && (string) $_POST['notify_sms'] === '1';
+        $needsSelfie = documentRequestRelationshipNeedsSelfie(
+            (string) ($draft['document_type'] ?? ''),
+            (string) ($draft['requester_relationship'] ?? '')
+        );
 
         if (!isValidGmail($email)) {
             $error = 'Please enter a valid Gmail address (example@gmail.com).';
@@ -292,6 +296,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             $error = 'An error occurred. Please upload the required valid ID (front side).';
         } elseif (empty($_FILES['id_back']['name']) && empty($draft['id_back_path'])) {
             $error = 'An error occurred. Please upload the required valid ID (back side).';
+        } elseif ($needsSelfie && empty($_FILES['id_selfie']['name']) && requirementUploadDraftSelfiePath($draft) === '') {
+            $error = 'An error occurred. Please upload a selfie holding your valid ID.';
         } elseif (($relError = validateDocumentRequestRelationshipInput(
             (string) ($draft['document_type'] ?? ''),
             (string) ($draft['requester_relationship'] ?? '')
@@ -306,14 +312,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
                 $error = 'An error occurred. Invalid valid ID (front). Use JPG, PNG, WEBP, or PDF.';
             } else {
                 $backPath = saveIdUpload($_FILES['id_back'] ?? [], 'back');
+                $selfieUpload = null;
                 if (!empty($_FILES['id_back']['name']) && $backPath === null) {
                     $error = 'An error occurred. Invalid valid ID (back). Use JPG, PNG, WEBP, or PDF.';
+                } elseif ($needsSelfie && !empty($_FILES['id_selfie']['name'])
+                    && ($selfieUpload = requirementUploadSaveSelfie($_FILES['id_selfie'])) === null) {
+                    $error = 'An error occurred. Invalid selfie photo. Use a JPG, PNG, or WEBP photo up to 5 MB.';
                 } else {
                     if ($frontPath) {
                         $draft['id_front_path'] = $frontPath;
                     }
                     if ($backPath) {
                         $draft['id_back_path'] = $backPath;
+                    }
+                    if ($selfieUpload) {
+                        // Replace any earlier selfie of this draft (also one left from another relationship).
+                        $oldSelfie = $draft['id_selfie_path'] ?? '';
+                        if (is_string($oldSelfie) && $oldSelfie !== '' && $oldSelfie !== $selfieUpload) {
+                            deleteIdUploadFiles($oldSelfie);
+                        }
+                        $draft['id_selfie_path'] = $selfieUpload;
+                        $draft['id_selfie_ctx']  = requirementUploadDraftContext($draft);
                     }
                     $reqItems = requirementUploadCertificateChecklist(
                         (string) ($draft['document_type'] ?? ''),
@@ -360,6 +379,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             $error = 'An error occurred. Please upload the required valid ID (front side). Go back to Requirements.';
         } elseif (empty($draft['id_back_path'])) {
             $error = 'An error occurred. Please upload the required valid ID (back side). Go back to Requirements.';
+        } elseif (documentRequestRelationshipNeedsSelfie(
+            (string) ($draft['document_type'] ?? ''),
+            (string) ($draft['requester_relationship'] ?? '')
+        ) && requirementUploadDraftSelfiePath($draft) === '') {
+            $error = 'An error occurred. Please upload a selfie holding your valid ID. Go back to Requirements.';
         } elseif (($missingReqUpload = requirementUploadMissingRequired(
             requirementUploadCertificateChecklist(
                 (string) ($draft['document_type'] ?? ''),
@@ -386,7 +410,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
                     (string) ($draft['document_type'] ?? ''),
                     (string) ($draft['requester_relationship'] ?? '')
                 );
-                if ($submitReqItems !== []) {
+                $submitSelfiePath = documentRequestRelationshipNeedsSelfie(
+                    (string) ($draft['document_type'] ?? ''),
+                    (string) ($draft['requester_relationship'] ?? '')
+                ) ? requirementUploadDraftSelfiePath($draft) : '';
+                if ($submitReqItems !== [] || $submitSelfiePath !== '') {
                     ensureRequirementUploadsTable($pdo);
                 }
 
@@ -474,6 +502,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
 
                         $requestId = (int) $pdo->lastInsertId();
                         requirementUploadEnsureIdRows($pdo, REQUIREMENT_UPLOAD_OWNER_REQUEST, $requestId);
+                        if ($submitSelfiePath !== '') {
+                            requirementUploadInsertSelfieRow($pdo, REQUIREMENT_UPLOAD_OWNER_REQUEST, $requestId, $submitSelfiePath);
+                        }
                         requirementUploadInsertRows(
                             $pdo,
                             REQUIREMENT_UPLOAD_OWNER_REQUEST,
@@ -518,6 +549,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
                             'sms_sent'         => $smsSent,
                             'phone'            => $draft['phone'],
                         ];
+                        // A selfie left from a relationship that was changed afterwards is not part of the request.
+                        $draftSelfie = $draft['id_selfie_path'] ?? '';
+                        if (is_string($draftSelfie) && $draftSelfie !== '' && $draftSelfie !== $submitSelfiePath) {
+                            deleteIdUploadFiles($draftSelfie);
+                        }
                         unset($_SESSION['request_draft']);
                         header('Location: request.php?step=' . $successStep . '&success=1');
                         exit;
@@ -597,7 +633,7 @@ $requestDocumentLabel = !empty($draft['document_type'])
     <?= publicStylesheet('id-upload') ?>
     <?= publicStylesheet('back-home') ?>
 </head>
-<body class="citizen-site citizen-portal citizen-mobile-tabbar-compact">
+<body class="citizen-site citizen-portal citizen-mobile-tabbar-compact" data-file-input-labels="idFront,idBack,idSelfie">
 
     <header class="citizen-site-header">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -923,8 +959,12 @@ $requestDocumentLabel = !empty($draft['document_type'])
                            class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="text-[11px] font-bold text-gray-700 mb-2 block">Upload Valid IDs (e.g. National ID, Driver's License) <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span></label>
-                    <p class="text-[10px] text-gray-500 -mt-1 mb-2">Accepted: National ID (PhilSys), Driver's License, Passport, UMID, PRC ID, Postal ID, Voter's ID, or Senior Citizen ID. Upload the front and back.</p>
+                    <?= renderRequirementInfoHeading(
+                        'Upload Valid IDs (e.g. National ID, Driver\'s License) <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span>',
+                        'Accepted: National ID (PhilSys), Driver\'s License, Passport, UMID, PRC ID, Postal ID, Voter\'s ID, or Senior Citizen ID. Upload the front and back.',
+                        'idUploadTip',
+                        'text-[11px] font-bold text-gray-700 mb-2 block'
+                    ) ?>
                     <div class="grid grid-cols-2 gap-4">
                         <label class="citizen-id-upload" data-id-upload>
                             <input type="file" name="id_front" accept="image/*,.pdf" class="hidden<?= !empty($idUploadErrors['front']) ? ' is-invalid' : '' ?>" id="idFront" <?= empty($draft['id_front_path']) ? 'required' : '' ?><?= !empty($idUploadErrors['front']) ? ' aria-invalid="true"' : '' ?>>
@@ -969,6 +1009,42 @@ $requestDocumentLabel = !empty($draft['document_type'])
                     </div>
                 </div>
                 <?php
+                $requestNeedsSelfie = documentRequestRelationshipNeedsSelfie(
+                    (string) ($draft['document_type'] ?? ''),
+                    (string) ($draft['requester_relationship'] ?? '')
+                );
+                $requestHasSelfie = requirementUploadDraftSelfiePath($draft) !== '';
+                if ($requestNeedsSelfie):
+                ?>
+                <div>
+                    <?= renderRequirementInfoHeading(
+                        'Selfie Holding Your Valid ID <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span>',
+                        'Take a clear photo of your face while holding the same valid ID beside it. Your face and the name on the ID must both be readable. Staff use this to confirm the request is really yours.',
+                        'idSelfieTip',
+                        'text-[11px] font-bold text-gray-700 mb-2 block'
+                    ) ?>
+                    <div class="grid grid-cols-2 gap-4">
+                        <label class="citizen-id-upload" data-id-upload>
+                            <input type="file" name="id_selfie" accept="image/jpeg,image/png,image/webp" class="hidden" id="idSelfie" <?= $requestHasSelfie ? '' : 'required' ?> data-upload-label="Selfie holding your valid ID">
+                            <div class="citizen-id-upload__empty" data-id-upload-empty>
+                                <i data-lucide="camera" class="w-6 h-6 text-gray-300 mx-auto mb-2"></i>
+                                <p class="text-xs font-bold text-gray-600">Selfie with ID</p>
+                                <p class="text-[10px] text-gray-400 mt-1"><?= $requestHasSelfie ? 'Previously uploaded' : 'Tap to upload or take a photo (JPG, PNG, or WEBP)' ?></p>
+                            </div>
+                            <div class="citizen-id-upload__preview hidden" data-id-upload-preview>
+                                <span class="citizen-id-upload__side">Selfie</span>
+                                <img class="citizen-id-upload__image hidden" data-id-upload-image alt="Selfie with ID preview">
+                                <div class="citizen-id-upload__pdf hidden" data-id-upload-pdf>
+                                    <i data-lucide="file-text" class="w-8 h-8 mx-auto mb-2 opacity-60"></i>
+                                    <span>PDF uploaded</span>
+                                </div>
+                                <p class="citizen-id-upload__caption" data-id-upload-caption></p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <?php endif; ?>
+                <?php
                 $reqUploadItems = requirementUploadCertificateChecklist(
                     (string) ($draft['document_type'] ?? ''),
                     (string) ($draft['requester_relationship'] ?? '')
@@ -976,8 +1052,12 @@ $requestDocumentLabel = !empty($draft['document_type'])
                 if ($reqUploadItems !== []):
                 ?>
                 <div data-req-uploads-root>
-                    <label class="text-[11px] font-bold text-gray-700 mb-1 block">Supporting Documents</label>
-                    <p class="text-[10px] text-gray-500 mb-3">Upload a clear photo or scan of each document so staff can check them before your visit. Bring the originals when you visit.</p>
+                    <?= renderRequirementInfoHeading(
+                        'Supporting Documents',
+                        'Upload a clear photo or scan of each document so staff can check them before your visit. Bring the originals when you visit.',
+                        'reqDocsTip',
+                        'text-[11px] font-bold text-gray-700 mb-2 block'
+                    ) ?>
                     <?= renderRequirementUploadCards($reqUploadItems, 'cert', requirementUploadDraftPaths($draft)) ?>
                 </div>
                 <?php endif; ?>

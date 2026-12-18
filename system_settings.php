@@ -595,14 +595,6 @@ $currentStaff = currentStaffRow($pdo, $currentStaffId);
 $profileNeeds2svConfirmation = staffRecoveryGmailNeeds2svConfirmation($currentStaff, (string) ($currentStaff['email'] ?? ''));
 $staffMembers = $pdo->query('SELECT staff_id, first_name, middle_name, last_name, email, recovery_gmail_2sv_confirmed, role, created_at, profile_photo_path FROM staff ORDER BY created_at ASC')->fetchAll();
 $systemStats = $isAdmin ? getSystemStats($pdo) : [];
-$recentLogs = [];
-if ($isAdmin) {
-    $recentLogsRaw = $pdo->query(
-        'SELECT staff_id, action, details, created_at FROM activity_logs ORDER BY created_at DESC LIMIT 8'
-    )->fetchAll();
-    $recentLogs = enrichActivityLogsForDisplay($pdo, $recentLogsRaw, 'w-8 h-8 text-[10px]');
-}
-
 $lastLoginStmt = $pdo->prepare(
     "SELECT created_at FROM activity_logs WHERE staff_id = ? AND action = 'Staff Login' ORDER BY created_at DESC LIMIT 1 OFFSET 1"
 );
@@ -617,11 +609,12 @@ if (!in_array($activeTab, $validTabs, true)) {
     $activeTab = 'my-account';
 }
 
-$adminToolsSection = 'overview';
+// Admin Tools opens on Backup (old "overview" and "activity" links land there too).
+$adminToolsSection = 'backup';
 if ($isAdmin && $activeTab === 'admin-tools') {
-    $adminToolsSection = $_GET['admin_sub'] ?? 'overview';
-    if (!in_array($adminToolsSection, ['overview', 'activity', 'backup', 'maintenance'], true)) {
-        $adminToolsSection = 'overview';
+    $adminToolsSection = $_GET['admin_sub'] ?? 'backup';
+    if (!in_array($adminToolsSection, ['backup', 'maintenance'], true)) {
+        $adminToolsSection = 'backup';
     }
 }
 
@@ -667,7 +660,7 @@ function settingsPageUrl(string $tab, ?string $adminSub = null): string
 {
     return buildAuthUrl('system_settings.php', array_filter([
         'tab' => $tab !== 'my-account' ? $tab : null,
-        'admin_sub' => ($tab === 'admin-tools' && $adminSub && $adminSub !== 'overview') ? $adminSub : null,
+        'admin_sub' => ($tab === 'admin-tools' && $adminSub && $adminSub !== 'backup') ? $adminSub : null,
     ]));
 }
 
@@ -716,7 +709,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                     if ($isAdmin) {
                         $tabs['account-management']   = ['label' => 'Staff Accounts', 'icon' => 'users', 'desc' => 'Portal users & roles'];
                         $tabs['system-configuration'] = ['label' => 'Configuration', 'icon' => 'settings', 'desc' => 'Office, fees & requirements'];
-                        $tabs['admin-tools']          = ['label' => 'Admin Tools', 'icon' => 'wrench', 'desc' => 'Stats, logs & upkeep'];
+                        $tabs['admin-tools']          = ['label' => 'Admin Tools', 'icon' => 'wrench', 'desc' => 'Backup & upkeep'];
                     }
                     foreach ($tabs as $id => $tab):
                     ?>
@@ -1110,103 +1103,152 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                 </div>
                             </details>
 
-                            <details class="config-section group rounded-xl border border-slate-200 overflow-hidden">
+                            <details class="config-section group rounded-xl border border-slate-200 overflow-hidden" id="officeFeesSection">
                                 <summary class="flex items-center justify-between gap-3 px-4 py-3.5 bg-slate-50 hover:bg-slate-100/80 font-semibold text-sm text-slate-800">
                                     <span class="flex items-center gap-2"><i data-lucide="clipboard-list" class="w-4 h-4 text-slate-500"></i> Office Fees &amp; Requirements</span>
                                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 config-chevron"></i>
                                 </summary>
-                                <div class="p-4 space-y-4 border-t border-slate-100" data-default-group>
-                                    <div class="settings-default-row"><p class="text-[10px] text-slate-500">Services you have not changed follow the built-in official lists, including future updates.</p><?= settingsDefaultToolbar('Reset all to default') ?></div>
-                                    <p class="text-xs text-slate-600 leading-relaxed">
-                                        <strong>Fees:</strong> one line per row - shown on All Services, requirement modals, and citizen emails. Leave blank to hide fees for that service.<br>
-                                        <strong>Requirements:</strong> special-service appointments (per service below). Fast-track certificates include <strong>requester relationship</strong> checklists (birth, death, marriage). One line per item; sub-items use two spaces and a dash (<code class="bg-slate-100 px-1 rounded text-[10px]">  - </code>). Notes are for legal or other non-fee text (fees are edited above).
-                                    </p>
-                                    <div class="space-y-4">
+                                <div class="p-4 space-y-3 border-t border-slate-100" data-default-group>
+                                    <div class="settings-default-row">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <p class="text-[10px] text-slate-500">Open a service to edit its fees and requirements.</p>
+                                            <details class="backup-scope-info">
+                                                <summary class="backup-scope-info__trigger" aria-label="How to fill in fees and requirements"><i data-lucide="info" class="backup-scope-info__icon"></i></summary>
+                                                <div class="backup-scope-info__panel">
+                                                    <p class="backup-scope-info__title">How to fill in</p>
+                                                    <ul class="backup-scope-info__list">
+                                                        <li><strong>Fees:</strong> one line per row - shown on All Services, requirement modals, and citizen emails. Leave blank to hide fees for that service.</li>
+                                                        <li><strong>Requirements:</strong> one line per item; sub-items use two spaces and a dash (<code>  - </code>).</li>
+                                                        <li><strong>Fast-track certificates</strong> have requester relationship checklists (birth, death, marriage).</li>
+                                                        <li><strong>Notes</strong> are for legal or other non-fee text.</li>
+                                                    </ul>
+                                                    <p class="backup-scope-info__note">Services you have not changed follow the built-in official lists, including future updates.</p>
+                                                </div>
+                                            </details>
+                                        </div>
+                                        <?= settingsDefaultToolbar('Reset all to default') ?>
+                                    </div>
+                                    <div class="fee-acc-search">
+                                        <i data-lucide="search" class="fee-acc-search__icon" aria-hidden="true"></i>
+                                        <input type="search" id="feeAccSearch" placeholder="Find a service…" aria-label="Find a service" autocomplete="off" class="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-sm bg-white">
+                                    </div>
+                                    <p class="fee-acc-empty hidden text-xs text-slate-500 px-1" id="feeAccEmpty">No service matches your search.</p>
+                                    <div class="space-y-2" data-fee-acc-list>
                                         <?php foreach (officeFeesCatalog() as $feeKey => $feeMeta):
                                             $reqForm = $officeRequirementsForm[$feeKey] ?? null;
                                             $hasRequirements = officeRequirementsEditable($feeKey);
+                                            $feeKeyAttr = htmlspecialchars($feeKey);
                                         ?>
-                                        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-4" data-default-group>
-                                            <div class="settings-default-row"><h3 class="text-sm font-bold text-slate-800"><?= htmlspecialchars($feeMeta['label']) ?></h3><?= settingsDefaultToolbar() ?></div>
-                                            <?php if (!empty($feeMeta['hint'])): ?>
-                                            <p class="text-[10px] text-slate-500 -mt-2"><?= htmlspecialchars($feeMeta['hint']) ?></p>
-                                            <?php endif; ?>
+                                        <details class="fee-acc rounded-xl border border-slate-200 bg-white overflow-hidden" data-default-group data-fee-acc="<?= $feeKeyAttr ?>" data-fee-search="<?= htmlspecialchars(strtolower($feeMeta['label'])) ?>">
+                                            <summary class="fee-acc__summary">
+                                                <span class="fee-acc__title"><?= htmlspecialchars($feeMeta['label']) ?></span>
+                                                <span class="fee-acc__fee" data-fee-preview="office-fee-<?= $feeKeyAttr ?>"></span>
+                                                <span class="settings-default-tools"><span class="settings-default-tag" data-default-tag>Default</span></span>
+                                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 fee-acc__chevron" aria-hidden="true"></i>
+                                            </summary>
+                                            <div class="fee-acc__body">
+                                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                                    <?php if (!empty($feeMeta['hint'])): ?>
+                                                    <p class="text-[10px] text-slate-500 min-w-0 flex-1"><?= htmlspecialchars($feeMeta['hint']) ?></p>
+                                                    <?php else: ?>
+                                                    <span class="flex-1"></span>
+                                                    <?php endif; ?>
+                                                    <button type="button" class="settings-default-reset" data-default-reset>Reset to default</button>
+                                                </div>
 
-                                    <div>
-                                                <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-fee-<?= htmlspecialchars($feeKey) ?>">Office fees</label>
-                                                <textarea
-                                                    id="office-fee-<?= htmlspecialchars($feeKey) ?>"
-                                                    name="office_fees[<?= htmlspecialchars($feeKey) ?>]"<?= settingsDefaultAttr(implode("\n", $feeMeta['defaults'] ?? [])) ?>
-                                                    rows="<?= max(2, min(4, count($feeMeta['defaults'] ?? []))) ?>"
-                                                    class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono leading-relaxed bg-white"
-                                                    placeholder="Example:&#10;Processing fee: PHP 100.00"><?= htmlspecialchars($officeFeesForm[$feeKey] ?? '') ?></textarea>
-                                    </div>
+                                                <div>
+                                                    <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-fee-<?= $feeKeyAttr ?>">Office fees</label>
+                                                    <textarea
+                                                        id="office-fee-<?= $feeKeyAttr ?>"
+                                                        name="office_fees[<?= $feeKeyAttr ?>]"<?= settingsDefaultAttr(implode("\n", $feeMeta['defaults'] ?? [])) ?>
+                                                        rows="2" data-autogrow
+                                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-mono leading-relaxed bg-white"
+                                                        placeholder="Example:&#10;Processing fee: PHP 100.00"><?= htmlspecialchars($officeFeesForm[$feeKey] ?? '') ?></textarea>
+                                                </div>
 
-                                            <?php if ($feeKey === 'document_certificate'): ?>
-                                            <div class="pt-3 border-t border-slate-200/80 space-y-4">
-                                                <p class="text-[10px] text-slate-500 leading-relaxed">Required documents by requester relationship - shown on the certificate request wizard and in request emails.</p>
-                                                <?php
-                                                $docTypeLabels = [
-                                                    'birth'    => 'Birth Certificate',
-                                                    'death'    => 'Death Certificate',
-                                                    'marriage' => 'Marriage Certificate',
-                                                ];
-                                                foreach ($documentRequestRelationshipCatalog as $docType => $relationships):
-                                                ?>
-                                                <div class="rounded-lg border border-slate-200/80 bg-white p-3 space-y-3">
-                                                    <h4 class="text-xs font-bold text-slate-800"><?= htmlspecialchars($docTypeLabels[$docType] ?? ucfirst($docType)) ?></h4>
-                                                    <?php foreach ($relationships as $relSlug => $relLabel):
-                                                        $relForm = $documentRequestRelationshipForm[$docType][$relSlug] ?? ['items' => '', 'notes' => ''];
+                                                <?php if ($feeKey === 'document_certificate'): ?>
+                                                <div class="pt-3 border-t border-slate-100 space-y-3">
+                                                    <p class="text-[10px] text-slate-500 leading-relaxed">Required documents by requester relationship - shown on the certificate request wizard and in request emails.</p>
+                                                    <?php
+                                                    $docTypeLabels = [
+                                                        'birth'    => 'Birth Certificate',
+                                                        'death'    => 'Death Certificate',
+                                                        'marriage' => 'Marriage Certificate',
+                                                    ];
+                                                    $firstDocType = (string) array_key_first($documentRequestRelationshipCatalog);
                                                     ?>
-                                                    <div class="rounded-lg border border-slate-100 bg-slate-50/80 p-3 space-y-2" data-default-group>
-                                                        <div class="settings-default-row"><p class="text-xs font-bold text-slate-700"><?= htmlspecialchars($relLabel) ?></p><?= settingsDefaultToolbar() ?></div>
-                                                        <div>
-                                                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="doc-rel-items-<?= htmlspecialchars($docType) ?>-<?= htmlspecialchars($relSlug) ?>">Required documents</label>
-                                                            <textarea
-                                                                id="doc-rel-items-<?= htmlspecialchars($docType) ?>-<?= htmlspecialchars($relSlug) ?>"
-                                                                name="document_request_relationship_req[<?= htmlspecialchars($docType) ?>][<?= htmlspecialchars($relSlug) ?>][items]"<?= settingsDefaultAttr($documentRequestRelationshipDefaults[$docType][$relSlug]['items'] ?? '') ?>
-                                                                rows="3"
-                                                                class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono leading-relaxed bg-white"
-                                                                placeholder="One requirement per line"><?= htmlspecialchars($relForm['items'] ?? '') ?></textarea>
-                                                        </div>
-                                                        <div>
-                                                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="doc-rel-notes-<?= htmlspecialchars($docType) ?>-<?= htmlspecialchars($relSlug) ?>">Other notes (optional)</label>
-                                                            <textarea
-                                                                id="doc-rel-notes-<?= htmlspecialchars($docType) ?>-<?= htmlspecialchars($relSlug) ?>"
-                                                                name="document_request_relationship_req[<?= htmlspecialchars($docType) ?>][<?= htmlspecialchars($relSlug) ?>][notes]"<?= settingsDefaultAttr($documentRequestRelationshipDefaults[$docType][$relSlug]['notes'] ?? '') ?>
-                                                                rows="2"
-                                                                class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm leading-relaxed bg-white"><?= htmlspecialchars($relForm['notes'] ?? '') ?></textarea>
-                                                        </div>
+                                                    <div class="fee-doc-tabs" role="tablist" aria-label="Certificate type">
+                                                        <?php foreach ($documentRequestRelationshipCatalog as $docType => $_rels): ?>
+                                                        <button type="button" role="tab" class="fee-doc-tab<?= $docType === $firstDocType ? ' is-active' : '' ?>" data-fee-doc-tab="<?= htmlspecialchars($docType) ?>" aria-selected="<?= $docType === $firstDocType ? 'true' : 'false' ?>"><?= htmlspecialchars($docTypeLabels[$docType] ?? ucfirst($docType)) ?></button>
+                                                        <?php endforeach; ?>
+                                                    </div>
+                                                    <?php foreach ($documentRequestRelationshipCatalog as $docType => $relationships): ?>
+                                                    <div class="space-y-2<?= $docType === $firstDocType ? '' : ' hidden' ?>" role="tabpanel" data-fee-doc-panel="<?= htmlspecialchars($docType) ?>">
+                                                        <?php foreach ($relationships as $relSlug => $relLabel):
+                                                            $relForm = $documentRequestRelationshipForm[$docType][$relSlug] ?? ['items' => '', 'notes' => ''];
+                                                            $relId = htmlspecialchars($docType) . '-' . htmlspecialchars($relSlug);
+                                                        ?>
+                                                        <details class="fee-rel rounded-lg border border-slate-200 bg-slate-50/70 overflow-hidden" data-default-group data-fee-rel="<?= $relId ?>">
+                                                            <summary class="fee-acc__summary fee-acc__summary--sm">
+                                                                <span class="fee-acc__title"><?= htmlspecialchars($relLabel) ?></span>
+                                                                <span class="settings-default-tools"><span class="settings-default-tag" data-default-tag>Default</span></span>
+                                                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 fee-acc__chevron" aria-hidden="true"></i>
+                                                            </summary>
+                                                            <div class="fee-acc__body fee-acc__body--sm">
+                                                                <div class="flex justify-end">
+                                                                    <button type="button" class="settings-default-reset" data-default-reset>Reset to default</button>
+                                                                </div>
+                                                                <div>
+                                                                    <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="doc-rel-items-<?= $relId ?>">Required documents</label>
+                                                                    <textarea
+                                                                        id="doc-rel-items-<?= $relId ?>"
+                                                                        name="document_request_relationship_req[<?= htmlspecialchars($docType) ?>][<?= htmlspecialchars($relSlug) ?>][items]"<?= settingsDefaultAttr($documentRequestRelationshipDefaults[$docType][$relSlug]['items'] ?? '') ?>
+                                                                        rows="2" data-autogrow
+                                                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-mono leading-relaxed bg-white"
+                                                                        placeholder="One requirement per line"><?= htmlspecialchars($relForm['items'] ?? '') ?></textarea>
+                                                                </div>
+                                                                <div>
+                                                                    <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="doc-rel-notes-<?= $relId ?>">Other notes (optional)</label>
+                                                                    <textarea
+                                                                        id="doc-rel-notes-<?= $relId ?>"
+                                                                        name="document_request_relationship_req[<?= htmlspecialchars($docType) ?>][<?= htmlspecialchars($relSlug) ?>][notes]"<?= settingsDefaultAttr($documentRequestRelationshipDefaults[$docType][$relSlug]['notes'] ?? '') ?>
+                                                                        rows="1" data-autogrow
+                                                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm leading-relaxed bg-white"><?= htmlspecialchars($relForm['notes'] ?? '') ?></textarea>
+                                                                </div>
+                                                            </div>
+                                                        </details>
+                                                        <?php endforeach; ?>
                                                     </div>
                                                     <?php endforeach; ?>
                                                 </div>
-                                                <?php endforeach; ?>
-                                            </div>
-                                            <?php endif; ?>
+                                                <?php endif; ?>
 
-                                            <?php if ($hasRequirements && is_array($reqForm)): ?>
-                                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-200/80">
-                                                <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                                    <div>
-                                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-subtitle-<?= htmlspecialchars($feeKey) ?>">Requirements subtitle</label>
-                                                        <input type="text" id="office-req-subtitle-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][subtitle]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['subtitle'] ?? '') ?> value="<?= htmlspecialchars($reqForm['subtitle'] ?? '') ?>" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white" placeholder="e.g. R.A. 9048">
-                                    </div>
-                                                    <div class="sm:col-span-1">
-                                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-lead-<?= htmlspecialchars($feeKey) ?>">Intro / lead</label>
-                                                        <textarea id="office-req-lead-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][lead]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['lead'] ?? '') ?> rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white"><?= htmlspecialchars($reqForm['lead'] ?? '') ?></textarea>
+                                                <?php if ($hasRequirements && is_array($reqForm)): ?>
+                                                <div class="pt-3 border-t border-slate-100 space-y-3">
+                                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                        <div>
+                                                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-subtitle-<?= $feeKeyAttr ?>">Requirements subtitle</label>
+                                                            <input type="text" id="office-req-subtitle-<?= $feeKeyAttr ?>" name="office_requirements[<?= $feeKeyAttr ?>][subtitle]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['subtitle'] ?? '') ?> value="<?= htmlspecialchars($reqForm['subtitle'] ?? '') ?>" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white" placeholder="e.g. R.A. 9048">
+                                                        </div>
+                                                        <div>
+                                                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-lead-<?= $feeKeyAttr ?>">Intro / lead</label>
+                                                            <textarea id="office-req-lead-<?= $feeKeyAttr ?>" name="office_requirements[<?= $feeKeyAttr ?>][lead]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['lead'] ?? '') ?> rows="1" data-autogrow class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white"><?= htmlspecialchars($reqForm['lead'] ?? '') ?></textarea>
+                                                        </div>
+                                                    </div>
+                                                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                                        <div>
+                                                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-items-<?= $feeKeyAttr ?>">Checklist items</label>
+                                                            <textarea id="office-req-items-<?= $feeKeyAttr ?>" name="office_requirements[<?= $feeKeyAttr ?>][items]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['items'] ?? '') ?> rows="4" data-autogrow class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-mono leading-relaxed bg-white" placeholder="One item per line&#10;  - Sub-item"><?= htmlspecialchars($reqForm['items'] ?? '') ?></textarea>
+                                                        </div>
+                                                        <div>
+                                                            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-notes-<?= $feeKeyAttr ?>">Other notes (non-fee)</label>
+                                                            <textarea id="office-req-notes-<?= $feeKeyAttr ?>" name="office_requirements[<?= $feeKeyAttr ?>][notes]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['notes'] ?? '') ?> rows="4" data-autogrow class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm leading-relaxed bg-white" placeholder="Legal basis, reminders…"><?= htmlspecialchars($reqForm['notes'] ?? '') ?></textarea>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                                <div>
-                                                    <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-items-<?= htmlspecialchars($feeKey) ?>">Checklist items</label>
-                                                    <textarea id="office-req-items-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][items]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['items'] ?? '') ?> rows="8" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono leading-relaxed bg-white" placeholder="One item per line&#10;  - Sub-item"><?= htmlspecialchars($reqForm['items'] ?? '') ?></textarea>
-                                                </div>
-                                                <div>
-                                                    <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-notes-<?= htmlspecialchars($feeKey) ?>">Other notes (non-fee)</label>
-                                                    <textarea id="office-req-notes-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][notes]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['notes'] ?? '') ?> rows="8" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm leading-relaxed bg-white" placeholder="Legal basis, reminders…"><?= htmlspecialchars($reqForm['notes'] ?? '') ?></textarea>
-                                                </div>
+                                                <?php endif; ?>
                                             </div>
-                                            <?php endif; ?>
-                                        </div>
+                                        </details>
                                         <?php endforeach; ?>
                                     </div>
                                 </div>
@@ -1349,13 +1391,11 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                         <div class="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden mb-5">
                             <div class="px-5 py-4 border-b border-slate-100">
                                 <h2 class="text-base font-black text-slate-900">Admin Tools</h2>
-                                <p class="text-xs text-slate-500 mt-0.5">System health, audit trail, and maintenance - one section at a time.</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Backup and maintenance - one section at a time.</p>
                             </div>
                             <nav class="flex gap-1 p-2 overflow-x-auto bg-slate-50/80 border-b border-slate-100" aria-label="Admin tools sections">
                                 <?php
                                 $adminToolTabs = [
-                                    'overview'    => ['label' => 'Overview', 'icon' => 'layout-dashboard'],
-                                    'activity'    => ['label' => 'Activity', 'icon' => 'activity', 'count' => count($recentLogs)],
                                     'backup'      => ['label' => 'Backup', 'icon' => 'hard-drive'],
                                     'maintenance' => ['label' => 'Maintenance', 'icon' => 'wrench', 'count' => count($activeSystemErrors)],
                                 ];
@@ -1371,79 +1411,6 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                 </a>
                                 <?php endforeach; ?>
                             </nav>
-
-                            <!-- Overview -->
-                            <div class="p-5 sm:p-6 <?= $adminToolsSection !== 'overview' ? 'hidden' : '' ?>">
-                                <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Database totals</h3>
-                                <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
-                                    <?php foreach ($systemStats as $stat): ?>
-                                    <div class="rounded-xl p-4 bg-slate-50 border border-slate-100">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase"><?= htmlspecialchars($stat['label']) ?></p>
-                                        <p class="text-xl font-black text-slate-900 mt-1"><?= number_format($stat['count']) ?></p>
-                                    </div>
-                                    <?php endforeach; ?>
-                                </div>
-                                <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Quick links</h3>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <?php
-                                    $adminQuickLinks = [
-                                        ['url' => buildAuthUrl('analytics.php'), 'label' => 'Analytics', 'desc' => 'Charts, statistics & trends', 'icon' => 'trending-up'],
-                                        ['url' => buildAuthUrl('activity-log.php'), 'label' => 'Full Activity Log', 'desc' => 'Search all staff actions', 'icon' => 'scroll-text'],
-                                        ['url' => settingsPageUrl('system-configuration'), 'label' => 'Configuration', 'desc' => 'Office & portal settings', 'icon' => 'settings'],
-                                    ];
-                                    foreach ($adminQuickLinks as $link):
-                                    ?>
-                                    <a href="<?= htmlspecialchars($link['url']) ?>"
-                                       class="flex items-start gap-3 p-4 rounded-xl border border-slate-100 hover:border-blue-200 hover:bg-blue-50/40 transition-colors">
-                                        <div class="p-2 bg-white rounded-lg border border-slate-100 shrink-0">
-                                            <i data-lucide="<?= $link['icon'] ?>" class="w-4 h-4 text-slate-600"></i>
-                                        </div>
-                                        <div class="min-w-0">
-                                            <p class="text-sm font-bold text-slate-800"><?= htmlspecialchars($link['label']) ?></p>
-                                            <p class="text-xs text-slate-500 mt-0.5"><?= htmlspecialchars($link['desc']) ?></p>
-                                        </div>
-                                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 shrink-0 mt-1"></i>
-                                    </a>
-                                    <?php endforeach; ?>
-                                </div>
-                            </div>
-
-                            <!-- Activity preview -->
-                            <div class="p-5 sm:p-6 <?= $adminToolsSection !== 'activity' ? 'hidden' : '' ?>">
-                                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                                    <div>
-                                        <h3 class="text-sm font-bold text-slate-900">Recent staff actions</h3>
-                                        <p class="text-xs text-slate-500">Latest 8 entries - open the full log to search and filter.</p>
-                                    </div>
-                                    <a href="<?= htmlspecialchars(buildAuthUrl('activity-log.php')) ?>" class="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline">
-                                        Open full log <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                                    </a>
-                                </div>
-                                <?php if (empty($recentLogs)): ?>
-                                <p class="text-sm text-slate-400 py-8 text-center rounded-xl bg-slate-50 border border-slate-100">No activity logged yet.</p>
-                                <?php else: ?>
-                                <div class="divide-y divide-slate-100 rounded-xl border border-slate-100 overflow-hidden">
-                                    <?php foreach ($recentLogs as $log): ?>
-                                    <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 hover:bg-slate-50/60">
-                                        <div class="flex items-center gap-3 min-w-0 flex-1">
-                                            <span class="shrink-0" aria-hidden="true">
-                                                <?= $log['staff_avatar_html'] ?? renderStaffAvatar(
-                                                    null,
-                                                    (string) ($log['staff_display_name'] ?? $log['staff_id'] ?? 'System'),
-                                                    'w-8 h-8 text-[10px]'
-                                                ) ?>
-                                            </span>
-                                            <div class="min-w-0">
-                                                <p class="text-sm font-semibold text-slate-800 truncate"><?= htmlspecialchars($log['action_display'] ?? activityLogDisplayAction((string) ($log['action'] ?? ''))) ?></p>
-                                                <p class="text-xs text-slate-400 truncate"><?= htmlspecialchars($log['staff_id'] ?? 'System') ?> · <?= htmlspecialchars($log['details'] ?? '') ?></p>
-                                            </div>
-                                        </div>
-                                        <span class="text-[11px] text-slate-400 shrink-0"><?= htmlspecialchars(formatDateDisplay($log['created_at'])) ?></span>
-                                    </div>
-                                    <?php endforeach; ?>
-                                </div>
-                                <?php endif; ?>
-                            </div>
 
                             <!-- Registry backup -->
                             <div class="p-5 sm:p-6 <?= $adminToolsSection !== 'backup' ? 'hidden' : '' ?>">

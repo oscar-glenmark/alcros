@@ -370,7 +370,7 @@ function requirementUploadIdKeys(): array
     return ['id_front' => 'Valid ID (front)', 'id_back' => 'Valid ID (back)'];
 }
 
-/** Row key of the "selfie holding the valid ID" photo (booking only; no owner column, the row holds the file). */
+/** Row key of the "selfie holding the valid ID" photo (no owner column, the row holds the file). */
 const REQUIREMENT_UPLOAD_SELFIE_KEY = 'id_selfie';
 const REQUIREMENT_UPLOAD_SELFIE_LABEL = 'Selfie holding the valid ID';
 
@@ -392,6 +392,31 @@ function requirementUploadSaveSelfie(array $file): ?string
     }
 
     return saveIdUpload($file, 'selfie');
+}
+
+/** Selfie saved in the request wizard draft, only when it belongs to the current certificate type and relationship. */
+function requirementUploadDraftSelfiePath(array $draft): string
+{
+    if (($draft['id_selfie_ctx'] ?? '') !== requirementUploadDraftContext($draft)) {
+        return '';
+    }
+    $path = $draft['id_selfie_path'] ?? '';
+
+    return is_string($path) ? $path : '';
+}
+
+/**
+ * Section heading with its description behind an info icon (tap, hover or keyboard focus).
+ * $titleHtml is already escaped; $tip is plain text.
+ */
+function renderRequirementInfoHeading(string $titleHtml, string $tip, string $tipId, string $class = 'text-[11px] font-bold mb-2 block', string $tag = 'label'): string
+{
+    $tipIdAttr = htmlspecialchars($tipId, ENT_QUOTES);
+
+    return '<div class="citizen-field-info"><' . $tag . ' class="' . htmlspecialchars($class, ENT_QUOTES) . '">' . $titleHtml
+        . ' <button type="button" class="citizen-req-upload__info align-middle" data-req-info aria-expanded="false" aria-controls="' . $tipIdAttr
+        . '" aria-label="More information"><i data-lucide="info" class="w-3.5 h-3.5"></i></button></' . $tag . '>'
+        . '<p class="citizen-req-upload__tip" id="' . $tipIdAttr . '" role="tooltip">' . htmlspecialchars($tip) . '</p></div>';
 }
 
 /** Selfie review row, added right after the ID rows so it lists under them. */

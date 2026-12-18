@@ -64,6 +64,12 @@ $reqPsaTypeKey = '';
 if ($isPsaDocumentsBooking && $serviceType !== '') {
     $reqPsaTypeKey = (string) (array_search($serviceType, $psaDocumentTypes, true) ?: '');
 }
+// PSA death certificate copies: only an authorized representative books (no "Myself" choice).
+$repOnly = $serviceAllowsRep && $isPsaDocumentsBooking && $reqPsaTypeKey === 'psa-death';
+if ($repOnly) {
+    $repChoice = '1';
+    $forSomeoneElse = true;
+}
 $reqItems = [];
 $reqNewPaths = [];
 $reqPaths = [];
@@ -504,8 +510,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="tel" name="phone" required placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" value="<?= htmlspecialchars($phone) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
             </div>
             <div>
-                <label class="text-[11px] font-bold mb-2 block">Upload Valid IDs (e.g. National ID, Driver's License) <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span></label>
-                <p class="text-[10px] text-gray-500 -mt-1 mb-2">Accepted: National ID (PhilSys), Driver's License, Passport, UMID, PRC ID, Postal ID, Voter's ID, or Senior Citizen ID. Upload the front and back.</p>
+                <?= renderRequirementInfoHeading(
+                    'Upload Valid IDs (e.g. National ID, Driver\'s License) <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span>',
+                    'Accepted: National ID (PhilSys), Driver\'s License, Passport, UMID, PRC ID, Postal ID, Voter\'s ID, or Senior Citizen ID. Upload the front and back.',
+                    'idUploadTip'
+                ) ?>
                 <div class="grid grid-cols-2 gap-4">
                     <label class="citizen-id-upload" data-id-upload>
                         <input type="file" name="id_front" accept="image/*,.pdf" class="hidden<?= !empty($idUploadErrors['front']) ? ' is-invalid' : '' ?>" id="idFront" required<?= !empty($idUploadErrors['front']) ? ' aria-invalid="true"' : '' ?>>
@@ -550,8 +559,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             </div>
             <div>
-                <label class="text-[11px] font-bold mb-1 block">Selfie Holding Your Valid ID <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span></label>
-                <p class="text-[10px] text-gray-500 mb-2">Take a clear photo of your face while holding the same valid ID beside it. Your face and the name on the ID must both be readable. Staff use this to confirm the booking is really yours.</p>
+                <?= renderRequirementInfoHeading(
+                    'Selfie Holding Your Valid ID <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span>',
+                    'Take a clear photo of your face while holding the same valid ID beside it. Your face and the name on the ID must both be readable. Staff use this to confirm the booking is really yours.',
+                    'idSelfieTip'
+                ) ?>
                 <div class="grid grid-cols-2 gap-4">
                     <label class="citizen-id-upload" data-id-upload>
                         <input type="file" name="id_selfie" accept="image/jpeg,image/png,image/webp" class="hidden" id="idSelfie" required data-upload-label="Selfie holding your valid ID">
@@ -582,22 +594,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ?>
             <div data-req-uploads-root data-service="<?= htmlspecialchars($service) ?>" data-rep-services="<?= htmlspecialchars(implode(',', $reqRepServices)) ?>">
                 <div class="citizen-req-rep hidden" data-req-rep-wrap>
-                    <p class="text-[11px] font-bold mb-1">Who is this document for? <span class="citizen-required-mark" aria-hidden="true">*</span></p>
+                    <?= renderRequirementInfoHeading(
+                        'Who is this document for? <span class="citizen-required-mark" aria-hidden="true">*</span>',
+                        'Getting the document for another person? Choose Someone else, then upload the proof that you may get it for them (for example their authorization letter and valid ID).',
+                        'reqRepTip',
+                        'text-[11px] font-bold mb-1',
+                        'p'
+                    ) ?>
                     <div class="grid citizen-req-rep__options" role="radiogroup" aria-label="Who is this document for?">
-                        <label class="citizen-req-rep__option">
-                            <input type="radio" name="for_someone_else" value="0" required data-req-rep-toggle<?= $repChoice === '0' ? ' checked' : '' ?>>
+                        <label class="citizen-req-rep__option<?= $repOnly ? ' hidden' : '' ?>" data-req-rep-self>
+                            <input type="radio" name="for_someone_else" value="0" required data-req-rep-toggle<?= $repChoice === '0' ? ' checked' : '' ?><?= $repOnly ? ' disabled' : '' ?>>
                             <span>Myself</span>
                         </label>
                         <label class="citizen-req-rep__option">
                             <input type="radio" name="for_someone_else" value="1" required data-req-rep-toggle<?= $repChoice === '1' ? ' checked' : '' ?>>
-                            <span>Someone else (I am an authorized representative)</span>
+                            <span data-req-rep-other-label data-label-default="Someone else (I am an authorized representative)" data-label-rep-only="I am an authorized representative"><?= $repOnly ? 'I am an authorized representative' : 'Someone else (I am an authorized representative)' ?></span>
                         </label>
                     </div>
-                    <p class="text-[10px] text-gray-500 mt-1">Getting the document for another person? Choose Someone else, then upload the proof that you may get it for them (for example their authorization letter and valid ID).</p>
                 </div>
                 <div class="hidden" data-req-uploads-section>
-                    <label class="text-[11px] font-bold mb-1 block">Supporting Documents</label>
-                    <p class="text-[10px] text-gray-500 mb-3">Upload a clear photo or scan of each document so staff can check them before your visit. Bring the originals when you visit.</p>
+                    <?= renderRequirementInfoHeading(
+                        'Supporting Documents',
+                        'Upload a clear photo or scan of each document so staff can check them before your visit. Bring the originals when you visit.',
+                        'reqDocsTip'
+                    ) ?>
                     <?php foreach (requirementUploadServiceGroups() as $reqGroupKey => $reqGroupItems): ?>
                     <div class="hidden" data-req-group="<?= htmlspecialchars($reqGroupKey) ?>">
                         <?= renderRequirementUploadCards($reqGroupItems, str_replace('|', '_', $reqGroupKey), [], true) ?>

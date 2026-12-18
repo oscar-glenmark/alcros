@@ -40,17 +40,28 @@
             return select ? (select.value || '') : '';
         }
 
+        var selfOption = root.querySelector('[data-req-rep-self]');
+        var otherLabel = root.querySelector('[data-req-rep-other-label]');
+
         function sync() {
             var service = currentService();
+            var psaType = currentPsaType(service);
             var allowsRep = repServices.indexOf(service) !== -1;
+            // PSA death certificate copies: only "I am an authorized representative" (no "Myself").
+            var repOnly = allowsRep && service === 'request-psa-documents' && psaType === 'psa-death';
             if (repWrap) repWrap.classList.toggle('hidden', !allowsRep);
+            if (selfOption) selfOption.classList.toggle('hidden', repOnly);
+            if (otherLabel) {
+                otherLabel.textContent = otherLabel.getAttribute(repOnly ? 'data-label-rep-only' : 'data-label-default') || otherLabel.textContent;
+            }
             var rep = '0';
             repInputs.forEach(function (input) {
-                input.disabled = !allowsRep;
+                input.disabled = !allowsRep || (repOnly && input.value === '0');
                 if (!allowsRep) input.checked = false;
+                if (repOnly) input.checked = input.value === '1';
                 if (allowsRep && input.checked && input.value === '1') rep = '1';
             });
-            var key = service + '|' + currentPsaType(service) + '|' + rep;
+            var key = service + '|' + psaType + '|' + rep;
 
             var anyActive = false;
             groups.forEach(function (group) {
@@ -103,9 +114,9 @@
         sync();
     }
 
-    // Info icon on each document card: tap/click toggles the hint bubble; outside click or Escape closes it.
+    // Info icon on each document card and section heading: tap/click toggles the hint bubble; outside click or Escape closes it.
     function closeInfoTips(except) {
-        document.querySelectorAll('.citizen-req-upload.is-info-open').forEach(function (card) {
+        document.querySelectorAll('.citizen-req-upload.is-info-open, .citizen-field-info.is-info-open').forEach(function (card) {
             if (card === except) return;
             card.classList.remove('is-info-open');
             var b = card.querySelector('[data-req-info]');
@@ -120,7 +131,7 @@
             return;
         }
         e.preventDefault();
-        var card = btn.closest('.citizen-req-upload');
+        var card = btn.closest('.citizen-field-info, .citizen-req-upload');
         if (!card) return;
         closeInfoTips(card);
         var open = !card.classList.contains('is-info-open');

@@ -69,6 +69,24 @@ function validateDocumentRequestRelationshipInput(string $documentType, string $
 }
 
 /**
+ * Requests that need a selfie of the requester holding their valid ID: the document owner of a birth
+ * certificate, the husband or wife of a marriage certificate, and every death certificate request.
+ */
+function documentRequestRelationshipNeedsSelfie(string $documentType, string $slug): bool
+{
+    $documentType = trim($documentType);
+    $slug = trim($slug);
+    if (!isAllowedDocumentRequestRelationship($documentType, $slug)) {
+        return false;
+    }
+    if ($documentType === 'death') {
+        return true;
+    }
+
+    return in_array($documentType . '|' . $slug, ['birth|document_owner', 'marriage|husband', 'marriage|wife'], true);
+}
+
+/**
  * @return array<string, array<string, array{items: list<array{text: string, sub?: list<string>}>, notes: list<string>}>>
  */
 function documentRequestRelationshipRequirementsBuiltin(): array

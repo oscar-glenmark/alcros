@@ -658,3 +658,155 @@ details.backup-details .backup-details__body li + li {
     font-size: 0.625rem;
     font-weight: 600;
 }
+
+/* Configuration: Office Fees & Requirements - one collapsible row per service */
+.fee-acc-search {
+    position: relative;
+}
+
+.fee-acc-search__icon {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+details.fee-acc > summary,
+details.fee-rel > summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+details.fee-acc > summary::-webkit-details-marker,
+details.fee-rel > summary::-webkit-details-marker {
+    display: none;
+}
+
+.fee-acc__summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 0.9rem;
+}
+
+.fee-acc__summary:hover {
+    background: #f8fafc;
+}
+
+.fee-acc__summary--sm {
+    padding: 0.55rem 0.75rem;
+}
+
+.fee-acc__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.fee-acc__summary--sm .fee-acc__title {
+    font-size: 0.75rem;
+    color: #334155;
+}
+
+.fee-acc__fee {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.6875rem;
+    color: #64748b;
+}
+
+.fee-acc__summary .settings-default-tools {
+    margin-left: 0;
+}
+
+.fee-acc__chevron {
+    flex-shrink: 0;
+    transition: transform 0.2s;
+}
+
+details.fee-acc[open] > summary .fee-acc__chevron,
+details.fee-rel[open] > summary .fee-acc__chevron {
+    transform: rotate(180deg);
+}
+
+details.fee-acc[open] {
+    border-color: #93c5fd;
+    box-shadow: 0 1px 6px rgba(37, 99, 235, 0.08);
+}
+
+details.fee-acc[open] > summary {
+    background: #eff6ff;
+    border-bottom: 1px solid #dbeafe;
+}
+
+.fee-acc__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.85rem 0.9rem 1rem;
+}
+
+.fee-acc__body--sm {
+    gap: 0.6rem;
+    padding: 0.65rem 0.75rem 0.8rem;
+    border-top: 1px solid #e2e8f0;
+    background: #fff;
+}
+
+.fee-acc__body textarea[data-autogrow] {
+    resize: vertical;
+    overflow: hidden;
+}
+
+.fee-doc-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border-radius: 0.65rem;
+    background: #f1f5f9;
+}
+
+.fee-doc-tab {
+    padding: 0.35rem 0.75rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #475569;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.fee-doc-tab:hover:not(.is-active) {
+    color: #1e293b;
+}
+
+.fee-doc-tab.is-active {
+    background: #fff;
+    color: #1d4ed8;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+details.settings-default-pending > summary .settings-default-tools::before {
+    content: 'Not saved yet';
+    color: #b45309;
+    font-size: 0.625rem;
+    font-weight: 600;
+}
+
+@media (max-width: 639px) {
+    .fee-acc__fee {
+        display: none;
+    }
+}

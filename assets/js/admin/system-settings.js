@@ -396,7 +396,178 @@
                 });
                 refreshAll();
                 group.classList.add('settings-default-pending');
+                group.dispatchEvent(new CustomEvent('settings-defaults-reset', { bubbles: true }));
             });
         });
+    });
+})();
+
+/* Office Fees & Requirements: one service open at a time, certificate tabs, search, fee preview, reopen after Save. */
+(function () {
+    'use strict';
+
+    var STORE_KEY = 'alcrosOfficeFeesOpen';
+
+    function grow(el) {
+        if (!el || el.offsetParent === null) return;
+        el.style.height = 'auto';
+        el.style.height = (el.scrollHeight + 2) + 'px';
+    }
+
+    function growIn(scope) {
+        scope.querySelectorAll('textarea[data-autogrow]').forEach(grow);
+    }
+
+    function feePreviewText(value) {
+        var lines = String(value || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+        if (!lines.length) return 'No fee shown';
+        return lines[0] + (lines.length > 1 ? '  +' + (lines.length - 1) : '');
+    }
+
+    function refreshPreviews(root) {
+        root.querySelectorAll('[data-fee-preview]').forEach(function (span) {
+            var field = document.getElementById(span.getAttribute('data-fee-preview'));
+            if (field) span.textContent = feePreviewText(field.value);
+        });
+    }
+
+    // Opening one row closes its siblings (services among services, relationships within one certificate).
+    function oneOpenAtATime(selector) {
+        document.querySelectorAll(selector).forEach(function (details) {
+            details.addEventListener('toggle', function () {
+                if (!details.open) return;
+                var parent = details.parentElement;
+                if (parent) {
+                    Array.prototype.forEach.call(parent.children, function (other) {
+                        if (other !== details && other.matches(selector)) other.open = false;
+                    });
+                }
+                growIn(details);
+            });
+        });
+    }
+
+    function showDocTab(root, docType) {
+        root.querySelectorAll('[data-fee-doc-tab]').forEach(function (btn) {
+            var on = btn.getAttribute('data-fee-doc-tab') === docType;
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        root.querySelectorAll('[data-fee-doc-panel]').forEach(function (panel) {
+            panel.classList.toggle('hidden', panel.getAttribute('data-fee-doc-panel') !== docType);
+        });
+        growIn(root);
+    }
+
+    function currentState(section) {
+        var openFee = section.querySelector('details.fee-acc[open]');
+        var openRel = section.querySelector('[data-fee-doc-panel]:not(.hidden) details.fee-rel[open]');
+        var activeTab = section.querySelector('[data-fee-doc-tab].is-active');
+        return {
+            section: section.open,
+            fee: openFee ? openFee.getAttribute('data-fee-acc') : '',
+            tab: activeTab ? activeTab.getAttribute('data-fee-doc-tab') : '',
+            rel: openRel ? openRel.getAttribute('data-fee-rel') : ''
+        };
+    }
+
+    function restoreState(section) {
+        var raw = null;
+        try {
+            raw = window.sessionStorage.getItem(STORE_KEY);
+            window.sessionStorage.removeItem(STORE_KEY);
+        } catch (e) {
+            return;
+        }
+        if (!raw) return;
+        var state;
+        try {
+            state = JSON.parse(raw);
+        } catch (e) {
+            return;
+        }
+        if (!state || !state.section) return;
+        section.open = true;
+        var target = section;
+        if (state.fee) {
+            var fee = section.querySelector('details.fee-acc[data-fee-acc="' + state.fee + '"]');
+            if (fee) {
+                fee.open = true;
+                target = fee;
+            }
+        }
+        if (state.tab) showDocTab(section, state.tab);
+        if (state.rel) {
+            var rel = section.querySelector('details.fee-rel[data-fee-rel="' + state.rel + '"]');
+            if (rel) {
+                rel.open = true;
+                target = rel;
+            }
+        }
+        window.setTimeout(function () {
+            growIn(section);
+            if (target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+        }, 50);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var section = document.getElementById('officeFeesSection');
+        if (!section) return;
+
+        oneOpenAtATime('details.fee-acc');
+        oneOpenAtATime('details.fee-rel');
+        refreshPreviews(section);
+
+        section.addEventListener('toggle', function () {
+            if (section.open) growIn(section);
+        });
+
+        section.addEventListener('click', function (e) {
+            var tab = e.target.closest('[data-fee-doc-tab]');
+            if (!tab) return;
+            e.preventDefault();
+            showDocTab(section, tab.getAttribute('data-fee-doc-tab'));
+        });
+
+        section.addEventListener('input', function (e) {
+            var el = e.target;
+            if (el.matches && el.matches('textarea[data-autogrow]')) grow(el);
+            if (el.id && el.id.indexOf('office-fee-') === 0) refreshPreviews(section);
+        });
+
+        section.addEventListener('settings-defaults-reset', function () {
+            refreshPreviews(section);
+            growIn(section);
+        });
+
+        var search = document.getElementById('feeAccSearch');
+        var empty = document.getElementById('feeAccEmpty');
+        if (search) {
+            // Enter in the search box must not submit the settings form.
+            search.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+            search.addEventListener('input', function () {
+                var q = search.value.trim().toLowerCase();
+                var shown = 0;
+                section.querySelectorAll('details.fee-acc').forEach(function (row) {
+                    var match = q === '' || (row.getAttribute('data-fee-search') || '').indexOf(q) !== -1;
+                    row.classList.toggle('hidden', !match);
+                    if (match) shown++;
+                });
+                if (empty) empty.classList.toggle('hidden', shown > 0);
+            });
+        }
+
+        var form = section.closest('form');
+        if (form) {
+            form.addEventListener('submit', function () {
+                try {
+                    window.sessionStorage.setItem(STORE_KEY, JSON.stringify(currentState(section)));
+                } catch (e) { /* storage unavailable: page just opens closed */ }
+            });
+        }
+
+        restoreState(section);
     });
 })();

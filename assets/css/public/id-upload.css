@@ -207,6 +207,10 @@
     transition: border-color 0.2s, background 0.2s;
 }
 
+.citizen-req-rep__option.hidden {
+    display: none;
+}
+
 .citizen-req-rep__option:hover {
     border-color: #93c5fd;
 }
@@ -279,6 +283,30 @@
 
 @media (hover: hover) {
     .citizen-req-upload:has(.citizen-req-upload__info:hover) .citizen-req-upload__tip {
+        display: block;
+    }
+}
+
+/* Section heading (valid ID, selfie, supporting documents) with its description behind the same info icon */
+.citizen-field-info {
+    position: relative;
+}
+
+.citizen-field-info.is-info-open .citizen-req-upload__info {
+    background: #dbeafe;
+}
+
+.citizen-field-info .citizen-req-upload__tip {
+    top: 100%;
+}
+
+.citizen-field-info.is-info-open .citizen-req-upload__tip,
+.citizen-field-info:has(.citizen-req-upload__info:focus-visible) .citizen-req-upload__tip {
+    display: block;
+}
+
+@media (hover: hover) {
+    .citizen-field-info:has(.citizen-req-upload__info:hover) .citizen-req-upload__tip {
         display: block;
     }
 }

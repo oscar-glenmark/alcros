@@ -136,7 +136,7 @@ if ($isCertification) {
 }
 $previewPrintUrl = buildAuthUrl('print_render.php', $previewPrintParams);
 
-$pageTitle = 'Print Template Calibration';
+$pageTitle = 'Certificate Print Alignment';
 $pageSubtitle = $meta['title'] . ' · Form ' . $meta['form_number'] . ($isCertification ? '' : (' · ' . ucfirst($pageSide) . ' page'));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -245,7 +245,7 @@ if (!$formDefaults && !empty($fields[0])) {
                     </ol>
                 </div>
 
-                <div class="print-cal-tabs" role="tablist" aria-label="Calibration steps">
+                <div class="print-cal-tabs" role="tablist" aria-label="Alignment steps">
                     <button type="button" class="print-cal-tab is-active" data-tab="fields" role="tab" aria-selected="true">1. Fields</button>
                     <button type="button" class="print-cal-tab" data-tab="shift" role="tab" aria-selected="false">2. Shift form</button>
                     <button type="button" class="print-cal-tab" data-tab="printer" role="tab" aria-selected="false">3. Printer</button>

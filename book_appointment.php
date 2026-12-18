@@ -77,7 +77,7 @@ $reqPaths = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requirePublicPostCsrf();
     if (isMaintenanceMode()) {
-        $error = 'Online appointment booking is temporarily unavailable while the portal is under maintenance. Use Track on the home page to check an existing appointment.';
+        $error = 'Online booking is paused for maintenance. You can still use Track on the home page to check an appointment.';
     } elseif (($nameError = validatePersonNameParts($nameParts)) !== null || $date === '' || $time === '') {
         $error = $nameError ?? 'Please complete all required fields.';
     } elseif ($service === '' || !isAllowedAppointmentServiceSlug($service)) {
@@ -85,35 +85,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($serviceType === '') {
         $error = 'Please select a service type.';
     } elseif ($isPsaDocumentsBooking && !isAllowedPsaAppointmentServiceType($serviceType)) {
-        $error = 'Please select a PSA document type (birth, death, or marriage certificates).';
+        $error = 'Please select a PSA document type.';
     } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-        $error = 'Please choose a valid appointment date.';
+        $error = 'Please choose a date.';
     } elseif ($date < date('Y-m-d')) {
-        $error = 'Appointment date cannot be in the past.';
+        $error = 'Please choose a date that is not in the past.';
     } elseif (!isValidGmail($email)) {
         $error = 'Please enter a valid Gmail address (example@gmail.com).';
     } elseif (!isGmailVerifiedInSession($email)) {
-        $error = 'Please verify your Gmail is an active Google account before continuing.';
+        $error = 'Please verify your Gmail address first.';
         $gmailVerified = false;
     } elseif (!isValidPhilippineMobile($phone)) {
         $error = 'Please enter a valid cellphone number (09XXXXXXXXX).';
     } elseif (empty($_FILES['id_front']['name'])) {
-        $error = 'An error occurred. Please upload the required valid ID (front side).';
+        $error = 'Please upload the front of your valid ID.';
     } elseif (empty($_FILES['id_back']['name'])) {
-        $error = 'An error occurred. Please upload the required valid ID (back side).';
+        $error = 'Please upload the back of your valid ID.';
     } elseif (empty($_FILES['id_selfie']['name'])) {
-        $error = 'An error occurred. Please upload a selfie holding your valid ID.';
+        $error = 'Please upload a selfie holding your valid ID.';
     } elseif ($serviceAllowsRep && $repChoice === '') {
-        $error = 'Please choose who this document is for: Myself or Someone else.';
+        $error = 'Please choose who this document is for.';
     } else {
         $frontPath = saveIdUpload($_FILES['id_front'] ?? [], 'front');
         $backPath = null;
         if ($frontPath === null) {
-            $error = 'An error occurred. Invalid valid ID (front). Use JPG, PNG, WEBP, or PDF.';
+            $error = 'The front of your valid ID cannot be used. Upload a JPG, PNG, WEBP, or PDF up to 5 MB.';
         } else {
             $backPath = saveIdUpload($_FILES['id_back'] ?? [], 'back');
             if ($backPath === null) {
-                $error = 'An error occurred. Invalid valid ID (back). Use JPG, PNG, WEBP, or PDF.';
+                $error = 'The back of your valid ID cannot be used. Upload a JPG, PNG, WEBP, or PDF up to 5 MB.';
                 deleteIdUploadFiles($frontPath);
             }
         }
@@ -121,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($error === null) {
             $selfiePath = requirementUploadSaveSelfie($_FILES['id_selfie'] ?? []);
             if ($selfiePath === null) {
-                $error = 'An error occurred. Invalid selfie photo. Use a JPG, PNG, or WEBP photo up to 5 MB.';
+                $error = 'The selfie cannot be used. Upload a JPG, PNG, or WEBP photo up to 5 MB.';
                 deleteIdUploadFiles($frontPath, $backPath);
             }
         }
@@ -149,11 +149,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if (!acquireAppointmentDayLock($pdo, $date, 10, 'standalone')) {
                     deleteIdUploadFiles($frontPath, $backPath, $selfiePath, ...$reqNewPaths);
-                    $error = 'This date is busy with other bookings. Please try again in a moment.';
+                    $error = 'This date is busy right now. Please try again in a moment.';
                 } elseif (!acquireAppointmentSlotLock($pdo, $date, $time, 10, 'standalone')) {
                     releaseAppointmentDayLock($pdo, $date, 'standalone');
                     deleteIdUploadFiles($frontPath, $backPath, $selfiePath, ...$reqNewPaths);
-                    $error = 'This time slot is being booked by someone else. Please choose another time.';
+                    $error = 'Someone else is booking this time slot. Please choose another time.';
                 } else {
                     $dayLocked = true;
                     $slotLocked = true;
@@ -236,7 +236,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 deleteIdUploadFiles($frontPath, $backPath, $selfiePath, ...$reqNewPaths);
                 error_log('ALCROS book_appointment: ' . $e->getMessage());
-                $error = 'Could not book appointment. ' . dbConnectionHelpMessage();
+                $error = 'We couldn\'t book your appointment. ' . dbConnectionHelpMessage();
             } finally {
                 if ($slotLocked) {
                     releaseAppointmentSlotLock($pdo, $date, $time, 'standalone');

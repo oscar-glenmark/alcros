@@ -1168,7 +1168,7 @@ function renderRecordsEntryPrintFillSection(PDO $pdo, string $type, array $modal
         <div class="records-entry-print-fill__head">
             <div>
                 <?php $primarySection = printFillPrimaryRequiredSectionLabel($type); ?>
-                <p class="records-entry-print-fill__hint">Front and back of the municipal certificate. <strong><?= htmlspecialchars($primarySection) ?></strong> section must be completed to save (middle names optional). Other sections are optional. Custom fields from Print Calibration appear here.</p>
+                <p class="records-entry-print-fill__hint">Front and back of the municipal certificate. <strong><?= htmlspecialchars($primarySection) ?></strong> section must be completed to save (middle names optional). Other sections are optional. Custom fields from Certificate Print Alignment appear here.</p>
             </div>
         </div>
         <div class="records-entry-print-fill__tabs" role="tablist" aria-label="<?= htmlspecialchars(ucfirst($type)) ?> fill-in page">

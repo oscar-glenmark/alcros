@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($profileChangedLabels !== []) {
                 logActivity($currentStaffId, 'Profile Updated', staffProfileChangeActivityDetails($profileChangedLabels));
             }
-            settingsFlashSet('success', $profileChangedLabels !== [] ? 'Your profile has been updated.' : 'No profile changes were detected.');
+            settingsFlashSet($profileChangedLabels !== [] ? 'success' : 'info', $profileChangedLabels !== [] ? 'Your profile was updated.' : 'There were no changes to save.');
             $handled = true;
         } elseif ($action === 'change_password') {
             $current = $_POST['current_password'] ?? '';
@@ -135,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->prepare('UPDATE staff SET password_hash = ? WHERE staff_id = ?')->execute([password_hash($newPass, PASSWORD_DEFAULT), $currentStaffId]);
             staffRememberMeRevokeAllForStaff($pdo, $currentStaffId);
             logActivity($currentStaffId, 'Password Changed', 'Updated account password');
-            settingsFlashSet('success', 'Password changed successfully.');
+            settingsFlashSet('success', 'Your password was changed.');
             $handled = true;
         } elseif ($action === 'save_settings' && $isAdmin) {
             $smtpPassMask = '••••••••••••••••';
@@ -221,10 +221,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             clearStaleEmailDeliveryFailureAlert($pdo);
             syncSystemErrors($pdo);
             settingsFlashSet(
-                'success',
+                $settingsChanged ? 'success' : 'info',
                 $settingsChanged
-                    ? 'System settings saved successfully.'
-                    : 'No setting changes were detected - activity log was not updated.'
+                    ? 'Your settings were saved.'
+                    : 'There were no changes to save.'
             );
             $handled = true;
         } elseif ($action === 'add_staff' && $isAdmin) {
@@ -264,7 +264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([$newStaffId, $nameParts['first_name'], $nameParts['middle_name'], $nameParts['last_name'], $email, password_hash($password, PASSWORD_DEFAULT), $role]);
             $displayName = formatPersonName($nameParts['first_name'], $nameParts['middle_name'], $nameParts['last_name']);
             logActivity($currentStaffId, 'Staff Added', "Created staff account $newStaffId ($displayName)");
-            settingsFlashSet('success', "Staff member $displayName ($newStaffId) added successfully.");
+            settingsFlashSet('success', "$displayName ($newStaffId) was added.");
             $handled = true;
         } elseif ($action === 'update_staff' && $isAdmin) {
             $targetId = strtoupper(trim($_POST['target_staff_id'] ?? ''));
@@ -308,10 +308,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
             }
             settingsFlashSet(
-                'success',
+                $staffChangedLabels !== [] ? 'success' : 'info',
                 $staffChangedLabels !== []
-                    ? "Staff account $targetId updated."
-                    : "No changes were detected for $targetId."
+                    ? "Staff account $targetId was updated."
+                    : 'There were no changes to save.'
             );
             $handled = true;
         } elseif ($action === 'reset_staff_password' && $isAdmin) {
@@ -1428,7 +1428,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                         <ul class="backup-scope-info__list">
                                                             <li>Civil records (birth, death, marriage) and detail tables</li>
                                                             <li>Staff accounts (login IDs, roles, password hashes, emails)</li>
-                                                            <li>Print templates, field positions, and calibrations</li>
+                                                            <li>Print templates, field positions, and print alignment</li>
                                                             <li>Print settings (global offsets, mode, province/city labels)</li>
                                                             <li>Staff profile photos and print form reference files</li>
                                                         </ul>
@@ -1769,8 +1769,8 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                     'document_requests'     => ['label' => 'Request document data', 'stat' => 'document_requests'],
                                                     'civil_records'         => ['label' => 'Civil records', 'stat' => 'civil_records'],
                                                     'queue_tickets'         => ['label' => 'Queue tickets', 'stat' => 'queue_tickets', 'hint' => 'Includes walk-in, appointment, and document claim tickets plus speaker announcements.'],
-                                                    'certification_prints'  => ['label' => 'Certifications printed', 'stat' => 'certification_prints', 'hint' => 'Removes logged certification print jobs only. Templates and calibration are kept. Resets the dashboard Certifications printed counter.'],
-                                                    'certificate_prints'    => ['label' => 'Certificates printed', 'stat' => 'certificate_prints', 'hint' => 'Removes logged certificate print jobs only. Templates and calibration are kept. Resets the dashboard Certificates printed counter.'],
+                                                    'certification_prints'  => ['label' => 'Certifications printed', 'stat' => 'certification_prints', 'hint' => 'Removes logged certification print jobs only. Templates and print alignment are kept. Resets the dashboard Certifications printed counter.'],
+                                                    'certificate_prints'    => ['label' => 'Certificates printed', 'stat' => 'certificate_prints', 'hint' => 'Removes logged certificate print jobs only. Templates and print alignment are kept. Resets the dashboard Certificates printed counter.'],
                                                 ];
                                                 foreach ($clearDataOptions as $typeKey => $option):
                                                     $count = (int) ($systemStats[$option['stat']]['count'] ?? 0);

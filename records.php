@@ -311,7 +311,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newRecordId = saveCivilRecord($pdo, $data, null);
             recordCivilRecordAudit($pdo, $newRecordId, 'created', [], $data);
             logActivity(staffId(), 'Record Created', 'New ' . $data['record_type'] . ' record: ' . civilRecordDisplayName($data));
-            recordsFlashSet('success', 'Record saved successfully.');
+            recordsFlashSet('success', 'The record was saved.');
         } elseif ($action === 'update' && !empty($_POST['record_id'])) {
             $id = (int) $_POST['record_id'];
             $editReason = parseCivilRecordEditReasonFromPost($_POST);
@@ -332,9 +332,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             releaseCivilRecordEditLock($pdo, $id, staffId());
             if ($auditLogged) {
                 logActivity(staffId(), 'Record Updated', "Updated record #$id: " . civilRecordDisplayName($data));
-                recordsFlashSet('success', 'Record updated successfully.');
+                recordsFlashSet('success', 'The record was updated.');
             } else {
-                recordsFlashSet('success', 'No field changes were detected - nothing was logged.');
+                recordsFlashSet('info', 'There were no changes to save.');
             }
         } elseif ($action === 'import_csv') {
             @set_time_limit(600);

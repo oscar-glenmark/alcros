@@ -121,7 +121,7 @@ function handleLogPrint(PDO $pdo): void
 function handleAddField(PDO $pdo): void
 {
     if (!canCalibratePrintTemplates()) {
-        apiError('Only administrators can calibrate print templates.', 403);
+        apiError('Only administrators can change Certificate Print Alignment.', 403);
     }
 
     $templateId = (int) ($_POST['template_id'] ?? 0);
@@ -154,7 +154,7 @@ function handleAddField(PDO $pdo): void
 function handleDeleteField(PDO $pdo): void
 {
     if (!canCalibratePrintTemplates()) {
-        apiError('Only administrators can calibrate print templates.', 403);
+        apiError('Only administrators can change Certificate Print Alignment.', 403);
     }
 
     $fieldId = (int) ($_POST['field_id'] ?? 0);
@@ -256,7 +256,7 @@ function printFieldUpdateDataFromInput(PDO $pdo, int $fieldId, array $input): ar
 function handleSaveField(PDO $pdo): void
 {
     if (!canCalibratePrintTemplates()) {
-        apiError('Only administrators can calibrate print templates.', 403);
+        apiError('Only administrators can change Certificate Print Alignment.', 403);
     }
 
     $fieldId = (int) ($_POST['field_id'] ?? 0);
@@ -266,7 +266,7 @@ function handleSaveField(PDO $pdo): void
 
     $result = printFieldUpdateDataFromInput($pdo, $fieldId, $_POST);
     if (!empty($result['skip'])) {
-        apiError('Book Number and Page Number are edited on the civil record form and cannot be calibrated here.');
+        apiError('Book Number and Page Number are edited on the civil record form and cannot be aligned here.');
     }
     if (isset($result['error'])) {
         apiError($result['error']);
@@ -290,7 +290,7 @@ function handleSaveField(PDO $pdo): void
 function handleSaveFields(PDO $pdo): void
 {
     if (!canCalibratePrintTemplates()) {
-        apiError('Only administrators can calibrate print templates.', 403);
+        apiError('Only administrators can change Certificate Print Alignment.', 403);
     }
 
     $raw = $_POST['fields_json'] ?? '';
@@ -360,7 +360,7 @@ function handleSaveFields(PDO $pdo): void
 function handleSaveCalibration(PDO $pdo): void
 {
     if (!canCalibratePrintTemplates()) {
-        apiError('Only administrators can calibrate print templates.', 403);
+        apiError('Only administrators can change Certificate Print Alignment.', 403);
     }
 
     $templateId = (int) ($_POST['template_id'] ?? 0);
@@ -383,7 +383,7 @@ function handleSaveCalibration(PDO $pdo): void
 function handleSaveGlobalCalibration(PDO $pdo): void
 {
     if (!canCalibratePrintTemplates()) {
-        apiError('Only administrators can calibrate print templates.', 403);
+        apiError('Only administrators can change Certificate Print Alignment.', 403);
     }
 
     setSetting('print_global_x_offset_mm', (string) ((float) ($_POST['x_offset_mm'] ?? 0)));

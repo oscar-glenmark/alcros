@@ -21,6 +21,25 @@
     // Choice list with an extra optional note: resolves { reason, note } instead of a string.
     var inputNoteMode = false;
     var noteLabelEl = null;
+    var titleEl = null;
+    var iconWrapEl = null;
+
+    var ICON_QUESTION = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+    var ICON_TRASH = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+
+    // "Delete this record? This can't be undone." -> title "Delete this record?", message "This can't be undone."
+    function splitMessage(message) {
+        var text = String(message || '').trim();
+        if (text === '') return { title: 'Are you sure?', body: '' };
+        var q = text.indexOf('?');
+        if (q === -1) return { title: 'Please confirm', body: text };
+        return { title: text.slice(0, q + 1).trim(), body: text.slice(q + 1).trim() };
+    }
+
+    function dangerVerb(message) {
+        var m = String(message || '').match(/\b(delete|remove|clear|purge|reject)\b/i);
+        return m ? m[1].toLowerCase() : '';
+    }
 
     function hiddenValue(form, name) {
         var el = form.querySelector('[name="' + name + '"]');
@@ -158,10 +177,10 @@
 
         var text = submitterText(submitter).toLowerCase();
         if (/delete|remove|clear|reset password/.test(text)) {
-            return 'Are you sure? This action may not be undoable.';
+            return (submitterText(submitter) || 'Are you sure') + '? This cannot be undone.';
         }
         if (/save|update|submit|book|add|import|apply|send|continue|sign in|signing in/.test(text)) {
-            return 'Confirm: ' + submitterText(submitter) + '?';
+            return submitterText(submitter) + '?';
         }
 
         return 'Are you sure you want to continue?';
@@ -201,13 +220,9 @@
                     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
                 '</button>' +
                 '<div class="alcros-confirm-modal__hero">' +
-                    '<div class="alcros-confirm-modal__icon-wrap" aria-hidden="true">' +
-                        '<div class="alcros-confirm-modal__icon">' +
-                            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>' +
-                        '</div>' +
-                    '</div>' +
+                    '<div class="alcros-confirm-modal__icon-wrap" id="alcrosConfirmIconWrap" aria-hidden="true"></div>' +
                     '<p class="alcros-modal-badge alcros-modal-badge--confirm">Confirmation</p>' +
-                    '<h3 id="alcrosConfirmTitle" class="alcros-confirm-modal__title">Confirm Action</h3>' +
+                    '<h3 id="alcrosConfirmTitle" class="alcros-confirm-modal__title">Are you sure?</h3>' +
                     '<p id="alcrosConfirmMessage" class="alcros-confirm-modal__message"></p>' +
                     '<div id="alcrosConfirmInputWrap" class="alcros-confirm-modal__input-wrap hidden">' +
                         '<label id="alcrosConfirmInputLabel" class="alcros-confirm-modal__input-label" for="alcrosConfirmInputField">Reason</label>' +
@@ -226,6 +241,8 @@
         document.body.appendChild(modal);
 
         messageEl = modal.querySelector('#alcrosConfirmMessage');
+        titleEl = modal.querySelector('#alcrosConfirmTitle');
+        iconWrapEl = modal.querySelector('#alcrosConfirmIconWrap');
         okBtnEl = modal.querySelector('#alcrosConfirmOkBtn');
         var cancelBtn = modal.querySelector('#alcrosConfirmCancelBtn');
         var closeBtn = modal.querySelector('#alcrosConfirmCloseBtn');
@@ -364,6 +381,7 @@
         if (okBtnEl) {
             okBtnEl.disabled = false;
             okBtnEl.textContent = 'Confirm';
+            okBtnEl.className = 'alcros-confirm-modal__btn alcros-confirm-modal__btn--ok';
         }
     }
 
@@ -380,7 +398,21 @@
         ensureModal();
         dismissBlockingLayers();
         resetInputArea();
-        messageEl.textContent = message || 'Are you sure you want to continue?';
+        var parts = splitMessage(message);
+        var verb = dangerVerb(message);
+        if (titleEl) titleEl.textContent = parts.title;
+        messageEl.textContent = parts.body;
+        if (iconWrapEl) {
+            iconWrapEl.className = 'alcros-confirm-modal__icon-wrap' + (verb ? ' alcros-confirm-modal__icon-wrap--danger' : '');
+            iconWrapEl.innerHTML = '<div class="alcros-confirm-modal__icon' + (verb ? ' alcros-confirm-modal__icon--danger' : '') + '">' + (verb ? ICON_TRASH : ICON_QUESTION) + '</div>';
+            iconWrapEl.style.animation = 'none';
+            void iconWrapEl.offsetWidth;
+            iconWrapEl.style.animation = '';
+        }
+        if (okBtnEl && verb) {
+            okBtnEl.className = 'alcros-confirm-modal__btn alcros-confirm-modal__btn--danger';
+            okBtnEl.textContent = verb.charAt(0).toUpperCase() + verb.slice(1);
+        }
         hideReviewModalsForConfirm();
         document.body.classList.add('alcros-confirm-open');
         document.body.appendChild(modal);

@@ -4843,6 +4843,8 @@ function activityLogDisplayAction(string $action): string
         'Staff Login'         => 'Successful Login',
         'Staff Logout'        => 'Successful Logout',
         'Login lockout alert' => 'Sign-in lockout alert',
+        // Stored action name kept so old and new log entries stay together.
+        'Print Calibration Saved' => 'Successful Certificate Print Alignment Saved',
     ];
     if (isset($labels[$action])) {
         return $labels[$action];

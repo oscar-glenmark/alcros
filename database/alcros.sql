@@ -693,7 +693,9 @@ CREATE TABLE IF NOT EXISTS records_import_jobs (
 -- Requirement documents and valid IDs reviewed by staff (citizen request wizard and special service booking).
 -- Created on first use too (includes/requirement_uploads.php).
 -- owner_type 'request' -> document_requests.id, 'appointment' -> appointments.id.
--- req_key: document key, or 'id_front' / 'id_back' for the valid ID. status: pending, accepted, reupload, missing.
+-- req_key: document key, or 'id_front' / 'id_back' for the valid ID, 'id_selfie' for the selfie holding the valid ID
+-- (appointments; certificate requests by the birth document owner, marriage husband/wife, and every death request).
+-- status: pending, accepted, reupload, missing.
 -- staff_note: re-upload reason. notified_at: citizen told to re-upload. reuploaded_at: citizen uploaded again.
 CREATE TABLE IF NOT EXISTS citizen_requirement_uploads (
     id INT AUTO_INCREMENT PRIMARY KEY,

@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
     $csrfToken = $_POST['csrf_token'] ?? '';
     if (!validateCsrf(is_string($csrfToken) ? $csrfToken : '')) {
         $step = $postedStep;
-        $error = 'Your session expired or the form is out of date. Please refresh this page and try again.';
+        $error = 'Your session expired. Please refresh the page and try again.';
     } else {
     $action = $_POST['action'] ?? 'next';
 
@@ -108,9 +108,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
 
         $requesterRelationship = trim((string) ($_POST['requester_relationship'] ?? ''));
         if (($requesterNameError = validatePersonNameParts($requesterParts)) !== null) {
-            $error = 'Please enter your first and last name as the person requesting this certificate.';
+            $error = 'Please enter your first and last name.';
         } elseif (!in_array($documentType, $validTypes, true)) {
-            $error = 'Please select a service type.';
+            $error = 'Please select a certificate type.';
         } elseif (($relError = validateDocumentRequestRelationshipInput($documentType, $requesterRelationship)) !== null) {
             $error = $relError;
         } else {
@@ -159,9 +159,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             }
         }
         if (!$isHeroFlow && ($requesterNameError = validatePersonNameParts($requesterParts)) !== null) {
-            $error = 'Please enter your first and last name as the person requesting this certificate.';
+            $error = 'Please enter your first and last name.';
         } elseif (!in_array($documentType, $validTypes, true)) {
-            $error = 'Please select a service type.';
+            $error = 'Please select a certificate type.';
         } elseif (!$isHeroFlow && ($relError = validateDocumentRequestRelationshipInput($documentType, $requesterRelationship)) !== null) {
             $error = $relError;
         } elseif ($isHeroFlow && ($relError = validateDocumentRequestRelationshipInput($documentType, (string) ($draft['requester_relationship'] ?? ''))) !== null) {
@@ -178,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             } elseif ($dateOfMarriage === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateOfMarriage)) {
                 $error = 'Please enter a valid date of marriage.';
             } elseif (!isMarriageIdentificationVerifiedInSession($husbandParts, $wifeParts, $dateOfMarriage)) {
-                $error = 'Please check your civil registry record before continuing. If you are not registered, visit the LCRO office in person.';
+                $error = 'Please check your civil registry record first. If you are not registered, visit the LCRO office.';
                 $recordVerified = false;
             } else {
                 $draft['husband_first_name']  = $husbandParts['first_name'];
@@ -214,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             } elseif ($dateOfDeath === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateOfDeath)) {
                 $error = 'Please enter a valid date of death.';
             } elseif (!isDeathIdentificationVerifiedInSession($nameParts, $dateOfDeath)) {
-                $error = 'Please check your civil registry record before continuing. If you are not registered, visit the LCRO office in person.';
+                $error = 'Please check your civil registry record first. If you are not registered, visit the LCRO office.';
                 $recordVerified = false;
             } else {
                 $draft['first_name']        = $nameParts['first_name'];
@@ -247,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             } elseif ($dateOfBirth === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateOfBirth)) {
                 $error = 'Please enter a valid date of birth.';
             } elseif (!isCivilRecordVerifiedInSession($citizenName, $dateOfBirth, $documentType)) {
-                $error = 'Please check your civil registry record before continuing. If you are not registered, visit the LCRO office in person.';
+                $error = 'Please check your civil registry record first. If you are not registered, visit the LCRO office.';
                 $recordVerified = false;
             } else {
                 $draft['first_name']        = $nameParts['first_name'];
@@ -287,17 +287,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
         if (!isValidGmail($email)) {
             $error = 'Please enter a valid Gmail address (example@gmail.com).';
         } elseif (!isGmailVerifiedInSession($email)) {
-            $error = 'Please verify your Gmail is an active Google account before continuing.';
+            $error = 'Please verify your Gmail address first.';
         } elseif ($purpose === '' || !array_key_exists($purpose, $purposeOptions)) {
             $error = 'Please select the purpose of your request.';
         } elseif (!isValidPhilippineMobile($phone)) {
             $error = 'Please enter a valid cellphone number (09XXXXXXXXX).';
         } elseif (empty($_FILES['id_front']['name']) && empty($draft['id_front_path'])) {
-            $error = 'An error occurred. Please upload the required valid ID (front side).';
+            $error = 'Please upload the front of your valid ID.';
         } elseif (empty($_FILES['id_back']['name']) && empty($draft['id_back_path'])) {
-            $error = 'An error occurred. Please upload the required valid ID (back side).';
+            $error = 'Please upload the back of your valid ID.';
         } elseif ($needsSelfie && empty($_FILES['id_selfie']['name']) && requirementUploadDraftSelfiePath($draft) === '') {
-            $error = 'An error occurred. Please upload a selfie holding your valid ID.';
+            $error = 'Please upload a selfie holding your valid ID.';
         } elseif (($relError = validateDocumentRequestRelationshipInput(
             (string) ($draft['document_type'] ?? ''),
             (string) ($draft['requester_relationship'] ?? '')
@@ -305,19 +305,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
             $error = $relError;
         } elseif (trim((string) ($draft['requester_first_name'] ?? '')) === ''
             || trim((string) ($draft['requester_last_name'] ?? '')) === '') {
-            $error = 'Please enter your first and last name as the person requesting this certificate.';
+            $error = 'Please enter your first and last name.';
         } else {
             $frontPath = saveIdUpload($_FILES['id_front'] ?? [], 'front');
             if (!empty($_FILES['id_front']['name']) && $frontPath === null) {
-                $error = 'An error occurred. Invalid valid ID (front). Use JPG, PNG, WEBP, or PDF.';
+                $error = 'The front of your valid ID cannot be used. Upload a JPG, PNG, WEBP, or PDF up to 5 MB.';
             } else {
                 $backPath = saveIdUpload($_FILES['id_back'] ?? [], 'back');
                 $selfieUpload = null;
                 if (!empty($_FILES['id_back']['name']) && $backPath === null) {
-                    $error = 'An error occurred. Invalid valid ID (back). Use JPG, PNG, WEBP, or PDF.';
+                    $error = 'The back of your valid ID cannot be used. Upload a JPG, PNG, WEBP, or PDF up to 5 MB.';
                 } elseif ($needsSelfie && !empty($_FILES['id_selfie']['name'])
                     && ($selfieUpload = requirementUploadSaveSelfie($_FILES['id_selfie'])) === null) {
-                    $error = 'An error occurred. Invalid selfie photo. Use a JPG, PNG, or WEBP photo up to 5 MB.';
+                    $error = 'The selfie cannot be used. Upload a JPG, PNG, or WEBP photo up to 5 MB.';
                 } else {
                     if ($frontPath) {
                         $draft['id_front_path'] = $frontPath;
@@ -370,20 +370,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
         $appointmentTime = is_string($_POST['appointment_time'] ?? null) ? $_POST['appointment_time'] : '';
 
         if ($appointmentDate === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $appointmentDate)) {
-            $error = 'Please select a preferred appointment date.';
+            $error = 'Please choose a date.';
         } elseif ($appointmentDate < date('Y-m-d')) {
-            $error = 'Appointment date cannot be in the past.';
+            $error = 'Please choose a date that is not in the past.';
         } elseif ($appointmentTime === '') {
-            $error = 'Please select a preferred appointment time.';
+            $error = 'Please choose a time.';
         } elseif (empty($draft['id_front_path'])) {
-            $error = 'An error occurred. Please upload the required valid ID (front side). Go back to Requirements.';
+            $error = 'Please upload the front of your valid ID. Go back to Requirements.';
         } elseif (empty($draft['id_back_path'])) {
-            $error = 'An error occurred. Please upload the required valid ID (back side). Go back to Requirements.';
+            $error = 'Please upload the back of your valid ID. Go back to Requirements.';
         } elseif (documentRequestRelationshipNeedsSelfie(
             (string) ($draft['document_type'] ?? ''),
             (string) ($draft['requester_relationship'] ?? '')
         ) && requirementUploadDraftSelfiePath($draft) === '') {
-            $error = 'An error occurred. Please upload a selfie holding your valid ID. Go back to Requirements.';
+            $error = 'Please upload a selfie holding your valid ID. Go back to Requirements.';
         } elseif (($missingReqUpload = requirementUploadMissingRequired(
             requirementUploadCertificateChecklist(
                 (string) ($draft['document_type'] ?? ''),
@@ -419,10 +419,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
                 }
 
                 if (!acquireAppointmentDayLock($pdo, $appointmentDate, 10, 'certificate')) {
-                    $error = 'This date is busy with other bookings. Please try again in a moment.';
+                    $error = 'This date is busy right now. Please try again in a moment.';
                 } elseif (!acquireAppointmentSlotLock($pdo, $appointmentDate, $appointmentTime, 10, 'certificate')) {
                     releaseAppointmentDayLock($pdo, $appointmentDate, 'certificate');
-                    $error = 'This time slot is being booked by someone else. Please choose another time.';
+                    $error = 'Someone else is booking this time slot. Please choose another time.';
                 } else {
                     $dayLocked = true;
                     $slotLocked = true;
@@ -563,7 +563,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$success) {
                 if (isset($pdo) && $pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                $error = 'Could not submit request. ' . dbConnectionHelpMessage();
+                $error = 'We couldn\'t submit your request. ' . dbConnectionHelpMessage();
             } finally {
                 if ($slotLocked) {
                     releaseAppointmentSlotLock($pdo, $appointmentDate, $appointmentTime, 'certificate');

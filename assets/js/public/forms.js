@@ -11,12 +11,12 @@
         var side = idUploadSideName(el);
         var uploadLabel = el && el.getAttribute ? el.getAttribute('data-upload-label') : '';
         if (!detail && uploadLabel) {
-            return 'An error occurred. Please upload the required document: ' + uploadLabel + '.';
+            return 'Please upload: ' + uploadLabel + '.';
         }
         if (detail) {
-            return 'An error occurred. ' + detail;
+            return detail;
         }
-        return 'An error occurred. Please upload the required valid ID (' + side + ' side).';
+        return 'Please upload the ' + side + ' of your valid ID.';
     }
 
     function fieldContainer(el) {
@@ -139,7 +139,7 @@
             if (el.type === 'file' && (el.name === 'id_front' || el.name === 'id_back')) {
                 setFieldError(el, idUploadErrorMessage(el));
             } else if (el.type === 'file') {
-                setFieldError(el, 'An error occurred. ' + label + ' is required.');
+                setFieldError(el, 'Please upload: ' + label + '.');
             } else if (el.type === 'radio') {
                 setFieldError(el, 'Choose ' + label.charAt(0).toLowerCase() + label.slice(1) + '.');
             } else if (el.tagName === 'SELECT') {

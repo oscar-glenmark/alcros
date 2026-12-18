@@ -33,6 +33,18 @@
         }
     }
 
+    var ICONS = {
+        success: '<polyline points="20 6 9 17 4 12"></polyline>',
+        error: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+        warning: '<line x1="12" y1="6" x2="12" y2="13"></line><line x1="12" y1="18" x2="12.01" y2="18"></line>',
+        info: '<line x1="12" y1="11" x2="12" y2="18"></line><line x1="12" y1="6" x2="12.01" y2="6"></line>'
+    };
+
+    function iconSvg(tone) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            (ICONS[tone] || ICONS.info) + '</svg>';
+    }
+
     function ensureModal() {
         if (modal) return modal;
 
@@ -42,19 +54,21 @@
         modal.setAttribute('role', 'alertdialog');
         modal.setAttribute('aria-modal', 'true');
         modal.setAttribute('aria-labelledby', 'alcrosActionResultTitle');
+        modal.setAttribute('aria-describedby', 'alcrosActionResultMessage');
         modal.innerHTML =
             '<div class="alcros-action-result-modal__panel">' +
+                '<button type="button" class="alcros-modal-close" id="alcrosActionResultCloseBtn" aria-label="Close">' +
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
+                '</button>' +
                 '<div class="alcros-action-result-modal__hero">' +
-                    '<div id="alcrosActionResultIconWrap" class="alcros-action-result-modal__icon-wrap alcros-action-result-modal__icon-wrap--success">' +
-                        '<div class="alcros-action-result-modal__icon alcros-action-result-modal__icon--success">' +
-                            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>' +
-                        '</div>' +
-                    '</div>' +
+                    '<div id="alcrosActionResultIconWrap" class="alcros-action-result-modal__icon-wrap alcros-action-result-modal__icon-wrap--success"></div>' +
                     '<p id="alcrosActionResultBadge" class="alcros-modal-badge alcros-modal-badge--success">Success</p>' +
-                    '<h3 id="alcrosActionResultTitle" class="alcros-action-result-modal__title">Action Successful</h3>' +
+                    '<h3 id="alcrosActionResultTitle" class="alcros-action-result-modal__title">Success</h3>' +
                     '<p id="alcrosActionResultMessage" class="alcros-action-result-modal__message"></p>' +
                 '</div>' +
-                '<button type="button" id="alcrosActionResultOkBtn" class="alcros-action-result-modal__btn alcros-action-result-modal__btn--success">Done</button>' +
+                '<div class="alcros-action-result-modal__actions">' +
+                    '<button type="button" id="alcrosActionResultOkBtn" class="alcros-action-result-modal__btn alcros-action-result-modal__btn--success">Done</button>' +
+                '</div>' +
             '</div>';
 
         document.body.appendChild(modal);
@@ -69,6 +83,10 @@
             e.preventDefault();
             closeModal(true);
         });
+        modal.querySelector('#alcrosActionResultCloseBtn').addEventListener('click', function (e) {
+            e.preventDefault();
+            closeModal(true);
+        });
         modal.addEventListener('click', function (e) {
             if (e.target === modal) closeModal(true);
         });
@@ -79,25 +97,43 @@
         return modal;
     }
 
-    function applyType(type) {
-        var tone = type === 'warning' ? 'warning' : (type === 'success' ? 'success' : 'error');
-        var isSuccess = tone === 'success';
-        var isWarning = tone === 'warning';
+    function normalizeTone(type) {
+        return type === 'success' || type === 'warning' || type === 'info' ? type : 'error';
+    }
+
+    // A message that asks the person to fix something ("Please enter...", "Choose...") is a form check, not a failure.
+    function isFormCheck(message) {
+        return /^(please|choose|select|enter|upload)\b/i.test(String(message || '').trim());
+    }
+
+    var TITLES = {
+        success: 'Success',
+        warning: 'Saved with a warning',
+        info: 'Nothing to change',
+        error: 'Something went wrong'
+    };
+    var BUTTONS = {
+        success: 'Done',
+        warning: 'OK',
+        info: 'Got it',
+        error: 'Try again'
+    };
+
+    function applyType(type, message) {
+        var tone = normalizeTone(type);
+        var formCheck = tone === 'error' && isFormCheck(message);
         iconWrapEl.className = 'alcros-action-result-modal__icon-wrap alcros-action-result-modal__icon-wrap--' + tone;
-        iconWrapEl.innerHTML =
-            '<div class="alcros-action-result-modal__icon alcros-action-result-modal__icon--' + tone + '">' +
-                (isSuccess
-                    ? '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>'
-                    : isWarning
-                        ? '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path></svg>'
-                        : '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>') +
-            '</div>';
+        iconWrapEl.innerHTML = '<div class="alcros-action-result-modal__icon alcros-action-result-modal__icon--' + tone + '">' + iconSvg(tone) + '</div>';
+        // Restart the icon pop animation each time the popup opens.
+        iconWrapEl.style.animation = 'none';
+        void iconWrapEl.offsetWidth;
+        iconWrapEl.style.animation = '';
         if (badgeEl) {
             badgeEl.className = 'alcros-modal-badge alcros-modal-badge--' + tone;
-            badgeEl.textContent = isSuccess ? 'Success' : (isWarning ? 'Attention' : 'Error');
+            badgeEl.textContent = tone;
         }
-        titleEl.textContent = isSuccess ? 'Action Successful' : (isWarning ? 'Saved with warnings' : 'Action Failed');
-        okBtn.textContent = isSuccess || isWarning ? 'Done' : 'Try Again';
+        titleEl.textContent = formCheck ? 'Please check your details' : TITLES[tone];
+        okBtn.textContent = formCheck ? 'Review form' : BUTTONS[tone];
         okBtn.className = 'alcros-action-result-modal__btn alcros-action-result-modal__btn--' + tone;
     }
 
@@ -114,12 +150,12 @@
         if (global.AlcrosLoading && typeof global.AlcrosLoading.page === 'function') {
             global.AlcrosLoading.page(false);
         }
-        applyType(type);
+        applyType(type, message);
         if (options.title) titleEl.textContent = options.title;
         if (options.badge && badgeEl) badgeEl.textContent = options.badge;
         if (options.buttonLabel) okBtn.textContent = options.buttonLabel;
         messageEl.style.whiteSpace = 'pre-line';
-        messageEl.textContent = message || (type === 'success' ? 'The action completed successfully.' : (type === 'warning' ? 'The action completed but some notifications failed.' : 'The action could not be completed.'));
+        messageEl.textContent = message || (type === 'success' ? 'All done.' : (type === 'warning' ? 'Saved, but some notifications were not sent.' : (type === 'info' ? '' : 'Please try again.')));
         document.body.appendChild(modal);
         modal.classList.remove('is-hidden');
         modal.classList.add('is-open');
@@ -145,8 +181,7 @@
     function show(type, message, options) {
         options = options || {};
         pendingOnClose = typeof options.onClose === 'function' ? options.onClose : null;
-        var normalized = type === 'success' || type === 'warning' ? type : 'error';
-        openModal(normalized, message, options);
+        openModal(normalizeTone(type), message, options);
     }
 
     function initFromConfig() {

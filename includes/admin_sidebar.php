@@ -146,7 +146,7 @@ $mobileMoreActive = !in_array($activePage, $mobilePrimaryPages, true);
         <?php endif; ?>
         <?php if (isAdmin()): ?>
         <?= sidebarSectionLabel('Administration') ?>
-        <?= sidebarLink('print_calibration.php', 'Print calibration', 'crosshair', $activePage) ?>
+        <?= sidebarLink('print_calibration.php', 'Print Alignment', 'crosshair', $activePage) ?>
         <?= sidebarLink('activity-log.php', 'Activity log', 'scroll-text', $activePage) ?>
         <?= sidebarLink('system_settings.php', 'Settings', 'settings', $activePage) ?>
         <?php else: ?>
@@ -161,7 +161,7 @@ $mobileMoreActive = !in_array($activePage, $mobilePrimaryPages, true);
     <div id="adminMobileMoreDropup" class="admin-mobile-more-dropup hidden" role="menu" aria-label="More navigation">
         <?php if (isAdmin()): ?>
             <?= mobileMoreSectionLabel('Administration') ?>
-            <?= mobileMoreMenuLink('print_calibration.php', 'Print calibration', 'crosshair', $activePage) ?>
+            <?= mobileMoreMenuLink('print_calibration.php', 'Print Alignment', 'crosshair', $activePage) ?>
             <?= mobileMoreMenuLink('activity-log.php', 'Activity log', 'scroll-text', $activePage) ?>
             <?= mobileMoreMenuLink('system_settings.php', 'Settings', 'settings', $activePage) ?>
         <?php else: ?>
@@ -213,12 +213,12 @@ $mobileMoreActive = !in_array($activePage, $mobilePrimaryPages, true);
                 </div>
             </div>
             <p class="alcros-modal-badge alcros-modal-badge--logout">Sign out</p>
-            <h3 id="logoutConfirmTitle" class="alcros-confirm-modal__title">Confirm Logout</h3>
-            <p class="alcros-confirm-modal__message">Are you sure you want to logout?</p>
+            <h3 id="logoutConfirmTitle" class="alcros-confirm-modal__title">Log out?</h3>
+            <p class="alcros-confirm-modal__message">You will need to sign in again to continue.</p>
         </div>
         <div class="alcros-confirm-modal__actions">
             <button type="button" id="logoutCancelBtn" class="alcros-confirm-modal__btn alcros-confirm-modal__btn--cancel">Cancel</button>
-            <a href="<?= htmlspecialchars(buildAuthUrl('logout.php')) ?>" id="logoutConfirmBtn" class="alcros-confirm-modal__btn alcros-confirm-modal__btn--danger">Logout</a>
+            <a href="<?= htmlspecialchars(buildAuthUrl('logout.php')) ?>" id="logoutConfirmBtn" class="alcros-confirm-modal__btn alcros-confirm-modal__btn--danger">Log out</a>
         </div>
     </div>
 </div>

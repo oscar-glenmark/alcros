@@ -262,7 +262,7 @@
                 return { ok: false, error: 'Session expired. Refresh the page and try again.' };
             }
             if (res.status === 403) {
-                return { ok: false, error: (data && data.error) || 'You do not have permission to save calibration changes.' };
+                return { ok: false, error: (data && data.error) || 'You do not have permission to save alignment changes.' };
             }
             return {
                 ok: false,
@@ -848,7 +848,7 @@
         if (needTemplateCal) {
             return saveTemplateCalibrationNow()
                 .then(function () {
-                    return saveAllChangedFields({ manual: true, toast: true, message: 'Saved calibration changes.' });
+                    return saveAllChangedFields({ manual: true, toast: true, message: 'Saved alignment changes.' });
                 })
                 .catch(function (err) {
                     saveInFlight = false;
@@ -889,7 +889,7 @@
             return saveAllChangedFields({
                 manual: options.manual !== false,
                 toast: options.toast !== false,
-                message: options.message || 'Saved calibration changes.'
+                message: options.message || 'Saved alignment changes.'
             }).then(function (res) {
                 return !!(res && res.ok !== false);
             });
@@ -951,7 +951,7 @@
             parts.push('unsaved form shift settings');
         }
         if (!parts.length) {
-            return 'You have unsaved calibration changes.';
+            return 'You have unsaved alignment changes.';
         }
         return 'You have ' + parts.join(' and ') + '. Save before leaving this page.';
     }
@@ -979,7 +979,7 @@
                         '</div>' +
                     '</div>' +
                     '<p class="alcros-modal-badge alcros-modal-badge--confirm">Unsaved changes</p>' +
-                    '<h3 id="printCalLeaveTitle" class="alcros-confirm-modal__title">Leave calibration?</h3>' +
+                    '<h3 id="printCalLeaveTitle" class="alcros-confirm-modal__title">Leave Certificate Print Alignment?</h3>' +
                     '<p id="printCalLeaveMessage" class="alcros-confirm-modal__message"></p>' +
                 '</div>' +
                 '<div class="alcros-confirm-modal__actions print-cal-leave-modal__actions">' +
@@ -1038,7 +1038,7 @@
                 return;
             }
             saveBtn.disabled = true;
-            saveAllChangesPromise({ manual: true, toast: true, message: 'Saved calibration changes.' })
+            saveAllChangesPromise({ manual: true, toast: true, message: 'Saved alignment changes.' })
                 .then(function (ok) {
                     if (ok && !calibrationHasUnsavedChanges()) {
                         navigatePendingLeave(LEAVE_AFTER_SAVE_DELAY_MS);
@@ -2430,7 +2430,7 @@
             if (!event || !String(event.filename || '').includes('print-calibration')) {
                 return;
             }
-            showToast('error', 'Print calibration hit an error. Refresh if controls stop responding.');
+            showToast('error', 'Certificate Print Alignment hit an error. Refresh if controls stop responding.');
         });
     }
 

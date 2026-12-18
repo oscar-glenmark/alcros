@@ -211,7 +211,7 @@ function actionResultScript(?array $flash): string
     }
 
     $flashType = (string) ($flash[0] ?? 'error');
-    if (!in_array($flashType, ['success', 'warning', 'error'], true)) {
+    if (!in_array($flashType, ['success', 'warning', 'info', 'error'], true)) {
         $flashType = 'error';
     }
 

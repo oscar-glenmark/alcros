@@ -42,7 +42,7 @@ $defaults = [
     'social_instagram_url'    => 'https://www.instagram.com/wynnnnnnttttt?bqrl=MWcydnh2Ynp0ZXB6OA==',
     'maintenance_mode'        => '0',
     'allow_public_requests'   => '1',
-    'notification_email'      => 'aloran@gov.ph',
+    'notification_email'      => 'aloranlcr@gmail.com',
     'smtp_host'               => 'smtp.gmail.com',
     'smtp_port'               => '587',
     'smtp_user'               => '',
@@ -208,6 +208,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (isset($_POST['document_request_relationship_req']) && is_array($_POST['document_request_relationship_req'])) {
                 saveDocumentRequestRelationshipRequirementsFromPost($_POST['document_request_relationship_req']);
                 if (getSetting(documentRequestRelationshipSettingKey(), '') !== $docRelReqBefore) {
+                    $settingsChanged = true;
+                }
+            }
+            if (isset($_POST['settings_default_overrides'])) {
+                $postedOverrides = json_decode((string) $_POST['settings_default_overrides'], true);
+                $postedOverrides = is_array($postedOverrides) ? settingsDefaultOverridesClean($postedOverrides) : [];
+                $overridesJson = $postedOverrides === [] ? '' : (string) json_encode($postedOverrides, JSON_UNESCAPED_UNICODE);
+                if (setSettingIfChanged(settingsDefaultOverridesKey(), $overridesJson, '')) {
                     $settingsChanged = true;
                 }
             }
@@ -580,8 +588,47 @@ function settingsDefaultToolbar(string $resetLabel = 'Reset to default'): string
 {
     return '<span class="settings-default-tools">'
         . '<span class="settings-default-tag" data-default-tag>Default</span>'
+        . settingsDefaultSetButton()
         . '<button type="button" class="settings-default-reset" data-default-reset>' . htmlspecialchars($resetLabel) . '</button>'
         . '</span>';
+}
+
+/** "Set as default": makes the group's current values its default (saved with the form). */
+function settingsDefaultSetButton(): string
+{
+    return '<button type="button" class="settings-default-reset settings-default-set" data-default-set>Set as default</button>';
+}
+
+/** Setting key holding defaults an admin chose with "Set as default" (field name => value). */
+function settingsDefaultOverridesKey(): string
+{
+    return 'settings_default_overrides_json';
+}
+
+/** @return array<string, string> */
+function settingsDefaultOverrides(): array
+{
+    $decoded = json_decode(getSetting(settingsDefaultOverridesKey(), ''), true);
+
+    return is_array($decoded) ? settingsDefaultOverridesClean($decoded) : [];
+}
+
+/** Keep only plain field names and text values (posted JSON is not trusted). @return array<string, string> */
+function settingsDefaultOverridesClean(array $map): array
+{
+    $clean = [];
+    foreach ($map as $name => $value) {
+        if (!is_string($name) || !is_string($value) || strlen($name) > 150 || strlen($value) > 20000) {
+            continue;
+        }
+        if (!preg_match('/^[A-Za-z0-9_\-]+(\[[A-Za-z0-9_\-]+\])*$/', $name)) {
+            continue;
+        }
+        $clean[$name] = str_replace("\r\n", "\n", $value);
+    }
+    ksort($clean);
+
+    return $clean;
 }
 
 /** data-default-value attribute for a field (the built-in value used by Reset). */
@@ -1056,6 +1103,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                         <form method="POST" class="space-y-4">
                             <?= authFormField() ?>
                             <input type="hidden" name="settings_action" value="save_settings">
+                            <input type="hidden" name="settings_default_overrides" id="settingsDefaultOverrides" value="<?= htmlspecialchars((string) json_encode((object) settingsDefaultOverrides(), JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>">
                             <input type="hidden" name="active_tab" value="system-configuration">
 
                             <details class="config-section group rounded-xl border border-slate-200 overflow-hidden" open>
@@ -1153,6 +1201,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                     <?php else: ?>
                                                     <span class="flex-1"></span>
                                                     <?php endif; ?>
+                                                    <?= settingsDefaultSetButton() ?>
                                                     <button type="button" class="settings-default-reset" data-default-reset>Reset to default</button>
                                                 </div>
 
@@ -1195,8 +1244,9 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                                 <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 fee-acc__chevron" aria-hidden="true"></i>
                                                             </summary>
                                                             <div class="fee-acc__body fee-acc__body--sm">
-                                                                <div class="flex justify-end">
-                                                                    <button type="button" class="settings-default-reset" data-default-reset>Reset to default</button>
+                                                                <div class="flex justify-end gap-2">
+                                                                    <?= settingsDefaultSetButton() ?>
+                                                    <button type="button" class="settings-default-reset" data-default-reset>Reset to default</button>
                                                                 </div>
                                                                 <div>
                                                                     <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="doc-rel-items-<?= $relId ?>">Required documents</label>

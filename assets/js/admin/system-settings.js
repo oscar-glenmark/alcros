@@ -348,7 +348,11 @@
     function refresh(group) {
         var tag = ownTool(group, '[data-default-tag]');
         var reset = ownTool(group, '[data-default-reset]');
+        var setBtn = ownTool(group, '[data-default-set]');
         var custom = isCustomized(group);
+        if (setBtn) {
+            setBtn.disabled = !custom;
+        }
         if (tag) {
             tag.textContent = custom ? 'Customized' : 'Default';
             tag.classList.toggle('is-custom', custom);
@@ -369,9 +373,53 @@
         return Promise.resolve(window.confirm(message));
     }
 
+    // Defaults chosen with "Set as default" (field name => value), sent with Save.
+    var overridesInput = null;
+    var overrides = {};
+
+    function loadOverrides() {
+        overridesInput = document.getElementById('settingsDefaultOverrides');
+        if (!overridesInput) return;
+        try {
+            var parsed = JSON.parse(overridesInput.value || '{}');
+            overrides = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch (e) {
+            overrides = {};
+        }
+        document.querySelectorAll('[data-default-value][name]').forEach(function (el) {
+            if (Object.prototype.hasOwnProperty.call(overrides, el.name)) {
+                el.setAttribute('data-default-value', String(overrides[el.name]));
+            }
+        });
+    }
+
+    function storeOverrides() {
+        if (overridesInput) overridesInput.value = JSON.stringify(overrides);
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         if (!document.querySelector('[data-default-group]')) return;
+        loadOverrides();
         refreshAll();
+
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-default-set]');
+            if (!btn) return;
+            e.preventDefault();
+            var group = btn.closest('[data-default-group]');
+            if (!group || !isCustomized(group)) return;
+            askReset('Set as default? The values in this section become the new default, and Reset to default will bring them back. Click Save at the bottom to apply.').then(function (ok) {
+                if (!ok) return;
+                fieldsOf(group).forEach(function (el) {
+                    el.setAttribute('data-default-value', el.value);
+                    if (el.name) overrides[el.name] = el.value;
+                });
+                storeOverrides();
+                refreshAll();
+                group.classList.add('settings-default-pending');
+                group.dispatchEvent(new CustomEvent('settings-defaults-reset', { bubbles: true }));
+            });
+        });
 
         document.addEventListener('input', function (e) {
             if (e.target && e.target.closest && e.target.closest('[data-default-group]')) {

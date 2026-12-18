@@ -810,3 +810,16 @@ details.settings-default-pending > summary .settings-default-tools::before {
         display: none;
     }
 }
+
+/* "Set as default" next to "Reset to default" */
+.settings-default-set {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.settings-default-set:hover:not(:disabled) {
+    border-color: #2563eb;
+    background: #dbeafe;
+    color: #1e40af;
+}

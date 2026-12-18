@@ -801,12 +801,12 @@ function getSiteSettings(): array
         'name'               => getSetting('site_name', 'ALCROS'),
         'office'             => getSetting('office_name', 'Local Civil Registrar Office (LCRO) of Aloran'),
         'address'            => getSetting('office_address', 'Municipal Hall, Aloran, Misamis Occidental, Philippines'),
-        'phone'              => getSetting('office_phone', '+639473212350'),
-        'email'              => getSetting('office_email', 'aloran@gov.ph'),
-        'head'               => getSetting('office_head', 'ATTY. LOCAL CIVIL REGISTRAR'),
-        'hours'              => getSetting('office_hours', '8:00 AM - 5:00 PM (Monday to Friday)'),
+        'phone'              => getSetting('office_phone', '+639067334380'),
+        'email'              => getSetting('office_email', 'aloranlcr@gmail.com'),
+        'head'               => getSetting('office_head', 'Ms. Aileen Diango'),
+        'hours'              => getSetting('office_hours', '8:00 AM - 5:00 PM'),
         'facebook_url'       => getSetting('social_facebook_url', 'https://www.facebook.com/aloranmisamis.occidental.9'),
-        'instagram_url'      => getSetting('social_instagram_url', ''),
+        'instagram_url'      => getSetting('social_instagram_url', 'https://www.instagram.com/wynnnnnnttttt?bqrl=MWcydnh2Ynp0ZXB6OA=='),
         'overview'           => getSetting('overview_text', 'This guide covers the requirements, steps, and fees for all core civil registration services handled by the <strong>{office}</strong>.'),
     ];
 }
@@ -816,7 +816,7 @@ function getHomeLatestAnnouncement(): array
 {
     ensureSettingsLoaded();
 
-    $hours = getSetting('office_hours', '8:00 AM - 5:00 PM (Monday to Friday)');
+    $hours = getSetting('office_hours', '8:00 AM - 5:00 PM');
     $note = trim(getSetting('home_announcement_note', ''));
     if ($note === '') {
         $note = 'Walk-in clients and online request claimants are served during these hours.';

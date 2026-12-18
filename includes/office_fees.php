@@ -130,6 +130,10 @@ function saveOfficeFeesFromPost(array $postFees): void
                 break;
             }
         }
+        // Unchanged from the built-in default: not stored, so the service keeps following the default.
+        if ($clean === array_values($meta['defaults'] ?? [])) {
+            continue;
+        }
         $out[$key] = $clean;
     }
 

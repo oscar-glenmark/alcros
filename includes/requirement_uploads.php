@@ -900,10 +900,15 @@ function renderRequirementUploadCards(array $items, string $idPrefix, array $exi
             : '<span class="citizen-req-upload__tag">Optional</span>';
 
         $html .= '<div class="citizen-req-upload" data-req-upload-input-id="' . htmlspecialchars($inputId, ENT_QUOTES) . '">';
-        $html .= '<p class="citizen-req-upload__title">' . htmlspecialchars($label) . ' ' . $badge . '</p>';
+        $info = '';
         if ($item['hint'] !== '') {
-            $html .= '<p class="citizen-req-upload__hint">' . htmlspecialchars($item['hint']) . '</p>';
+            // Hint behind an info icon (tap or hover); keeps the card short.
+            $tipId = $inputId . '_tip';
+            $info = ' <button type="button" class="citizen-req-upload__info" data-req-info aria-expanded="false" aria-controls="' . htmlspecialchars($tipId, ENT_QUOTES)
+                . '" aria-label="' . htmlspecialchars('More information: ' . $label, ENT_QUOTES) . '"><i data-lucide="info" class="w-3.5 h-3.5"></i></button>';
+            $info .= '</p><p class="citizen-req-upload__tip" id="' . htmlspecialchars($tipId, ENT_QUOTES) . '" role="tooltip">' . htmlspecialchars($item['hint']);
         }
+        $html .= '<p class="citizen-req-upload__title">' . htmlspecialchars($label) . ' ' . $badge . $info . '</p>';
         $html .= '<label class="citizen-id-upload" data-id-upload>';
         $html .= '<input type="file" name="' . htmlspecialchars(requirementUploadFieldName($key), ENT_QUOTES) . '" accept="image/*,.pdf" class="hidden" id="'
             . htmlspecialchars($inputId, ENT_QUOTES) . '" data-upload-label="' . htmlspecialchars($label, ENT_QUOTES) . '"' . $requiredAttr . $disabledAttr . '>';

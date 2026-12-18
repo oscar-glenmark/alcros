@@ -29,6 +29,42 @@ function ensureSystemErrorsTable(PDO $pdo): void
     );
 }
 
+/** Link without the staff login token (stored alerts are shared by all admins; the token is added when shown). */
+function systemErrorsStripAuth(string $href): string
+{
+    $parts = explode('?', $href, 2);
+    if (count($parts) < 2) {
+        return $href;
+    }
+    [$path, $rest] = $parts;
+    $fragment = '';
+    if (str_contains($rest, '#')) {
+        [$rest, $fragment] = explode('#', $rest, 2);
+        $fragment = '#' . $fragment;
+    }
+    parse_str($rest, $query);
+    unset($query['alcros_auth']);
+
+    return $path . ($query !== [] ? '?' . http_build_query($query) : '') . $fragment;
+}
+
+/** Stored alert link with the current admin's login token. */
+function systemErrorsLinkForViewer(string $href): string
+{
+    $href = systemErrorsStripAuth($href);
+    $token = function_exists('staffAuthToken') ? staffAuthToken() : null;
+    if (!$token || preg_match('~^[a-z][a-z0-9+.-]*:~i', $href)) {
+        return $href;
+    }
+    $fragment = '';
+    if (str_contains($href, '#')) {
+        [$href, $fragment] = explode('#', $href, 2);
+        $fragment = '#' . $fragment;
+    }
+
+    return $href . (str_contains($href, '?') ? '&' : '?') . http_build_query(['alcros_auth' => $token]) . $fragment;
+}
+
 function systemErrorsMaintenanceUrl(): string
 {
     return buildAuthUrl('system_settings.php', ['tab' => 'admin-tools', 'admin_sub' => 'maintenance']);
@@ -64,7 +100,7 @@ function raiseSystemError(
         $title,
         mb_substr($reason, 0, 500),
         $fixAction,
-        $href ?? systemErrorsMaintenanceUrl(),
+        mb_substr(systemErrorsStripAuth($href ?? systemErrorsMaintenanceUrl()), 0, 255),
     ]);
 }
 
@@ -712,7 +748,7 @@ function systemErrorsAsNotifications(PDO $pdo): array
             'message'    => $row['reason'],
             'detail'     => strtoupper((string) $row['category']),
             'created_at' => $row['updated_at'] ?: $row['created_at'],
-            'href'       => $row['href'] ?: systemErrorsMaintenanceUrl(),
+            'href'       => $row['href'] ? systemErrorsLinkForViewer((string) $row['href']) : systemErrorsMaintenanceUrl(),
             'error_key'  => $row['error_key'],
             'fix_action' => $row['fix_action'],
         ];

@@ -306,3 +306,97 @@
         });
     });
 })();
+
+/* Settings defaults: "Default" / "Customized" tag and "Reset to default" for each group of fields. */
+(function () {
+    'use strict';
+
+    function norm(value) {
+        return String(value == null ? '' : value)
+            .replace(/\r\n?/g, '\n')
+            .split('\n')
+            .map(function (line) { return line.replace(/\s+$/, ''); })
+            .join('\n')
+            .trim();
+    }
+
+    function fieldsOf(group) {
+        return Array.prototype.filter.call(group.querySelectorAll('[data-default-value]'), function (el) {
+            return !el.disabled;
+        });
+    }
+
+    function isCustomized(group) {
+        return fieldsOf(group).some(function (el) {
+            return norm(el.value) !== norm(el.getAttribute('data-default-value'));
+        });
+    }
+
+    /** The tag and button that belong to this group (not to a nested group). */
+    function ownTool(group, selector) {
+        var found = null;
+        Array.prototype.some.call(group.querySelectorAll(selector), function (el) {
+            if (el.closest('[data-default-group]') === group) {
+                found = el;
+                return true;
+            }
+            return false;
+        });
+        return found;
+    }
+
+    function refresh(group) {
+        var tag = ownTool(group, '[data-default-tag]');
+        var reset = ownTool(group, '[data-default-reset]');
+        var custom = isCustomized(group);
+        if (tag) {
+            tag.textContent = custom ? 'Customized' : 'Default';
+            tag.classList.toggle('is-custom', custom);
+        }
+        if (reset) {
+            reset.disabled = !custom;
+        }
+    }
+
+    function refreshAll() {
+        document.querySelectorAll('[data-default-group]').forEach(refresh);
+    }
+
+    function askReset(message) {
+        if (window.AlcrosConfirm && typeof window.AlcrosConfirm.ask === 'function') {
+            return Promise.resolve(window.AlcrosConfirm.ask(message));
+        }
+        return Promise.resolve(window.confirm(message));
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!document.querySelector('[data-default-group]')) return;
+        refreshAll();
+
+        document.addEventListener('input', function (e) {
+            if (e.target && e.target.closest && e.target.closest('[data-default-group]')) {
+                refreshAll();
+            }
+        });
+
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-default-reset]');
+            if (!btn) return;
+            e.preventDefault();
+            var group = btn.closest('[data-default-group]');
+            if (!group || !isCustomized(group)) return;
+            var all = group.querySelectorAll('[data-default-group]').length > 0;
+            var msg = all
+                ? 'Put back the built-in default for every item in this section? Your changes here will be replaced. Click Save at the bottom to apply.'
+                : 'Put back the built-in default for this item? Your changes here will be replaced. Click Save at the bottom to apply.';
+            askReset(msg).then(function (ok) {
+                if (!ok) return;
+                fieldsOf(group).forEach(function (el) {
+                    el.value = el.getAttribute('data-default-value') || '';
+                });
+                refreshAll();
+                group.classList.add('settings-default-pending');
+            });
+        });
+    });
+})();

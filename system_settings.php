@@ -561,6 +561,34 @@ $iprogTokenSaved = trim($settings['iprog_api_token']) !== '';
 $officeFeesForm = $isAdmin ? officeFeesFormValues() : [];
 $officeRequirementsForm = $isAdmin ? officeRequirementsFormValues() : [];
 $documentRequestRelationshipForm = $isAdmin ? documentRequestRelationshipRequirementsFormValues() : [];
+// Built-in values for "Reset to default" and the Default / Customized tags.
+$officeRequirementsDefaults = [];
+$documentRequestRelationshipDefaults = [];
+if ($isAdmin) {
+    foreach (officeRequirementsEditableKeys() as $reqDefaultKey) {
+        $officeRequirementsDefaults[$reqDefaultKey] = officeRequirementsDefaultFormEntry($reqDefaultKey);
+    }
+    foreach (documentRequestRelationshipCatalog() as $relDefaultDoc => $relDefaultSlugs) {
+        foreach ($relDefaultSlugs as $relDefaultSlug => $_relDefaultLabel) {
+            $documentRequestRelationshipDefaults[$relDefaultDoc][$relDefaultSlug] = documentRequestRelationshipDefaultFormEntry($relDefaultDoc, $relDefaultSlug);
+        }
+    }
+}
+
+/** Default / Customized tag and Reset button for one group of settings fields (filled in by system-settings.js). */
+function settingsDefaultToolbar(string $resetLabel = 'Reset to default'): string
+{
+    return '<span class="settings-default-tools">'
+        . '<span class="settings-default-tag" data-default-tag>Default</span>'
+        . '<button type="button" class="settings-default-reset" data-default-reset>' . htmlspecialchars($resetLabel) . '</button>'
+        . '</span>';
+}
+
+/** data-default-value attribute for a field (the built-in value used by Reset). */
+function settingsDefaultAttr(string $value): string
+{
+    return ' data-default-value="' . htmlspecialchars($value, ENT_QUOTES) . '"';
+}
 $documentRequestRelationshipCatalog = documentRequestRelationshipCatalog();
 
 $currentStaff = currentStaffRow($pdo, $currentStaffId);
@@ -1042,14 +1070,15 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                     <span class="flex items-center gap-2"><i data-lucide="building-2" class="w-4 h-4 text-slate-500"></i> Office Information</span>
                                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 config-chevron"></i>
                                 </summary>
-                                <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100">
-                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Site Name</label><input type="text" name="site_name" value="<?= htmlspecialchars($settings['site_name']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
-                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Office Name</label><input type="text" name="office_name" value="<?= htmlspecialchars($settings['office_name']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
-                                    <div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Address</label><input type="text" name="office_address" value="<?= htmlspecialchars($settings['office_address']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
-                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Phone</label><input type="text" name="office_phone" value="<?= htmlspecialchars($settings['office_phone']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
-                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email</label><input type="email" name="office_email" value="<?= htmlspecialchars($settings['office_email']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
-                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Office Hours</label><input type="text" name="office_hours" value="<?= htmlspecialchars($settings['office_hours']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
-                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Office Head / Signatory</label><input type="text" name="office_head" value="<?= htmlspecialchars($settings['office_head']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100" data-default-group>
+                                    <div class="sm:col-span-2 settings-default-row"><p class="text-[10px] text-slate-500">Office details shown on the website, emails and printed documents.</p><?= settingsDefaultToolbar() ?></div>
+                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Site Name</label><input type="text" name="site_name"<?= settingsDefaultAttr($defaults['site_name'] ?? '') ?> value="<?= htmlspecialchars($settings['site_name']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Office Name</label><input type="text" name="office_name"<?= settingsDefaultAttr($defaults['office_name'] ?? '') ?> value="<?= htmlspecialchars($settings['office_name']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                    <div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Address</label><input type="text" name="office_address"<?= settingsDefaultAttr($defaults['office_address'] ?? '') ?> value="<?= htmlspecialchars($settings['office_address']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Phone</label><input type="text" name="office_phone"<?= settingsDefaultAttr($defaults['office_phone'] ?? '') ?> value="<?= htmlspecialchars($settings['office_phone']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email</label><input type="email" name="office_email"<?= settingsDefaultAttr($defaults['office_email'] ?? '') ?> value="<?= htmlspecialchars($settings['office_email']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Office Hours</label><input type="text" name="office_hours"<?= settingsDefaultAttr($defaults['office_hours'] ?? '') ?> value="<?= htmlspecialchars($settings['office_hours']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                    <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Office Head / Signatory</label><input type="text" name="office_head"<?= settingsDefaultAttr($defaults['office_head'] ?? '') ?> value="<?= htmlspecialchars($settings['office_head']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
                                     <div class="sm:col-span-2 pt-3 mt-1 border-t border-slate-100 space-y-4">
                                         <div>
                                             <p class="text-xs font-bold text-slate-800">Home page — Latest Announcements</p>
@@ -1062,22 +1091,22 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div>
                                                 <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1" for="homeAnnouncementDate">Announcement date</label>
-                                                <input type="date" id="homeAnnouncementDate" name="home_announcement_date" value="<?= htmlspecialchars($settings['home_announcement_date']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm">
+                                                <input type="date" id="homeAnnouncementDate" name="home_announcement_date"<?= settingsDefaultAttr($defaults['home_announcement_date'] ?? '') ?> value="<?= htmlspecialchars($settings['home_announcement_date']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm">
                                                 <p class="text-[10px] text-slate-400 mt-1">Leave blank to show today&rsquo;s date.</p>
                                             </div>
                                             <div>
                                                 <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1" for="homeAnnouncementTitle">Announcement title</label>
-                                                <input type="text" id="homeAnnouncementTitle" name="home_announcement_title" value="<?= htmlspecialchars($settings['home_announcement_title']) ?>" placeholder="Office Schedule" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm">
+                                                <input type="text" id="homeAnnouncementTitle" name="home_announcement_title"<?= settingsDefaultAttr($defaults['home_announcement_title'] ?? '') ?> value="<?= htmlspecialchars($settings['home_announcement_title']) ?>" placeholder="Office Schedule" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm">
                                             </div>
                                             <div class="sm:col-span-2">
                                                 <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1" for="homeAnnouncementNote">Announcement note</label>
-                                                <textarea id="homeAnnouncementNote" name="home_announcement_note" rows="2" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm leading-relaxed" placeholder="Walk-in clients and online request claimants are served during these hours."><?= htmlspecialchars($settings['home_announcement_note']) ?></textarea>
+                                                <textarea id="homeAnnouncementNote" name="home_announcement_note"<?= settingsDefaultAttr($defaults['home_announcement_note'] ?? '') ?> rows="2" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm leading-relaxed" placeholder="Walk-in clients and online request claimants are served during these hours."><?= htmlspecialchars($settings['home_announcement_note']) ?></textarea>
                                                 <p class="text-[10px] text-slate-400 mt-1">Shown after the office hours line on the home page.</p>
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Facebook Page URL</label><input type="url" name="social_facebook_url" value="<?= htmlspecialchars($settings['social_facebook_url']) ?>" placeholder="https://www.facebook.com/..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
-                                    <div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Instagram Profile URL</label><input type="url" name="social_instagram_url" value="<?= htmlspecialchars($settings['social_instagram_url']) ?>" placeholder="https://www.instagram.com/..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                    <div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Facebook Page URL</label><input type="url" name="social_facebook_url"<?= settingsDefaultAttr($defaults['social_facebook_url'] ?? '') ?> value="<?= htmlspecialchars($settings['social_facebook_url']) ?>" placeholder="https://www.facebook.com/..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
+                                    <div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Instagram Profile URL</label><input type="url" name="social_instagram_url"<?= settingsDefaultAttr($defaults['social_instagram_url'] ?? '') ?> value="<?= htmlspecialchars($settings['social_instagram_url']) ?>" placeholder="https://www.instagram.com/..." class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm"></div>
                                 </div>
                             </details>
 
@@ -1086,7 +1115,8 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                     <span class="flex items-center gap-2"><i data-lucide="clipboard-list" class="w-4 h-4 text-slate-500"></i> Office Fees &amp; Requirements</span>
                                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 config-chevron"></i>
                                 </summary>
-                                <div class="p-4 space-y-4 border-t border-slate-100">
+                                <div class="p-4 space-y-4 border-t border-slate-100" data-default-group>
+                                    <div class="settings-default-row"><p class="text-[10px] text-slate-500">Services you have not changed follow the built-in official lists, including future updates.</p><?= settingsDefaultToolbar('Reset all to default') ?></div>
                                     <p class="text-xs text-slate-600 leading-relaxed">
                                         <strong>Fees:</strong> one line per row - shown on All Services, requirement modals, and citizen emails. Leave blank to hide fees for that service.<br>
                                         <strong>Requirements:</strong> special-service appointments (per service below). Fast-track certificates include <strong>requester relationship</strong> checklists (birth, death, marriage). One line per item; sub-items use two spaces and a dash (<code class="bg-slate-100 px-1 rounded text-[10px]">  - </code>). Notes are for legal or other non-fee text (fees are edited above).
@@ -1096,8 +1126,8 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                             $reqForm = $officeRequirementsForm[$feeKey] ?? null;
                                             $hasRequirements = officeRequirementsEditable($feeKey);
                                         ?>
-                                        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
-                                            <h3 class="text-sm font-bold text-slate-800"><?= htmlspecialchars($feeMeta['label']) ?></h3>
+                                        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-4" data-default-group>
+                                            <div class="settings-default-row"><h3 class="text-sm font-bold text-slate-800"><?= htmlspecialchars($feeMeta['label']) ?></h3><?= settingsDefaultToolbar() ?></div>
                                             <?php if (!empty($feeMeta['hint'])): ?>
                                             <p class="text-[10px] text-slate-500 -mt-2"><?= htmlspecialchars($feeMeta['hint']) ?></p>
                                             <?php endif; ?>
@@ -1106,7 +1136,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                 <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-fee-<?= htmlspecialchars($feeKey) ?>">Office fees</label>
                                                 <textarea
                                                     id="office-fee-<?= htmlspecialchars($feeKey) ?>"
-                                                    name="office_fees[<?= htmlspecialchars($feeKey) ?>]"
+                                                    name="office_fees[<?= htmlspecialchars($feeKey) ?>]"<?= settingsDefaultAttr(implode("\n", $feeMeta['defaults'] ?? [])) ?>
                                                     rows="<?= max(2, min(4, count($feeMeta['defaults'] ?? []))) ?>"
                                                     class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono leading-relaxed bg-white"
                                                     placeholder="Example:&#10;Processing fee: PHP 100.00"><?= htmlspecialchars($officeFeesForm[$feeKey] ?? '') ?></textarea>
@@ -1128,13 +1158,13 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                     <?php foreach ($relationships as $relSlug => $relLabel):
                                                         $relForm = $documentRequestRelationshipForm[$docType][$relSlug] ?? ['items' => '', 'notes' => ''];
                                                     ?>
-                                                    <div class="rounded-lg border border-slate-100 bg-slate-50/80 p-3 space-y-2">
-                                                        <p class="text-xs font-bold text-slate-700"><?= htmlspecialchars($relLabel) ?></p>
+                                                    <div class="rounded-lg border border-slate-100 bg-slate-50/80 p-3 space-y-2" data-default-group>
+                                                        <div class="settings-default-row"><p class="text-xs font-bold text-slate-700"><?= htmlspecialchars($relLabel) ?></p><?= settingsDefaultToolbar() ?></div>
                                                         <div>
                                                             <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="doc-rel-items-<?= htmlspecialchars($docType) ?>-<?= htmlspecialchars($relSlug) ?>">Required documents</label>
                                                             <textarea
                                                                 id="doc-rel-items-<?= htmlspecialchars($docType) ?>-<?= htmlspecialchars($relSlug) ?>"
-                                                                name="document_request_relationship_req[<?= htmlspecialchars($docType) ?>][<?= htmlspecialchars($relSlug) ?>][items]"
+                                                                name="document_request_relationship_req[<?= htmlspecialchars($docType) ?>][<?= htmlspecialchars($relSlug) ?>][items]"<?= settingsDefaultAttr($documentRequestRelationshipDefaults[$docType][$relSlug]['items'] ?? '') ?>
                                                                 rows="3"
                                                                 class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono leading-relaxed bg-white"
                                                                 placeholder="One requirement per line"><?= htmlspecialchars($relForm['items'] ?? '') ?></textarea>
@@ -1143,7 +1173,7 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                             <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="doc-rel-notes-<?= htmlspecialchars($docType) ?>-<?= htmlspecialchars($relSlug) ?>">Other notes (optional)</label>
                                                             <textarea
                                                                 id="doc-rel-notes-<?= htmlspecialchars($docType) ?>-<?= htmlspecialchars($relSlug) ?>"
-                                                                name="document_request_relationship_req[<?= htmlspecialchars($docType) ?>][<?= htmlspecialchars($relSlug) ?>][notes]"
+                                                                name="document_request_relationship_req[<?= htmlspecialchars($docType) ?>][<?= htmlspecialchars($relSlug) ?>][notes]"<?= settingsDefaultAttr($documentRequestRelationshipDefaults[$docType][$relSlug]['notes'] ?? '') ?>
                                                                 rows="2"
                                                                 class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm leading-relaxed bg-white"><?= htmlspecialchars($relForm['notes'] ?? '') ?></textarea>
                                                         </div>
@@ -1159,20 +1189,20 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                                 <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
                                                     <div>
                                                         <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-subtitle-<?= htmlspecialchars($feeKey) ?>">Requirements subtitle</label>
-                                                        <input type="text" id="office-req-subtitle-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][subtitle]" value="<?= htmlspecialchars($reqForm['subtitle'] ?? '') ?>" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white" placeholder="e.g. R.A. 9048">
+                                                        <input type="text" id="office-req-subtitle-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][subtitle]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['subtitle'] ?? '') ?> value="<?= htmlspecialchars($reqForm['subtitle'] ?? '') ?>" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white" placeholder="e.g. R.A. 9048">
                                     </div>
                                                     <div class="sm:col-span-1">
                                                         <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-lead-<?= htmlspecialchars($feeKey) ?>">Intro / lead</label>
-                                                        <textarea id="office-req-lead-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][lead]" rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white"><?= htmlspecialchars($reqForm['lead'] ?? '') ?></textarea>
+                                                        <textarea id="office-req-lead-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][lead]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['lead'] ?? '') ?> rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white"><?= htmlspecialchars($reqForm['lead'] ?? '') ?></textarea>
                                                     </div>
                                                 </div>
                                                 <div>
                                                     <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-items-<?= htmlspecialchars($feeKey) ?>">Checklist items</label>
-                                                    <textarea id="office-req-items-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][items]" rows="8" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono leading-relaxed bg-white" placeholder="One item per line&#10;  - Sub-item"><?= htmlspecialchars($reqForm['items'] ?? '') ?></textarea>
+                                                    <textarea id="office-req-items-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][items]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['items'] ?? '') ?> rows="8" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono leading-relaxed bg-white" placeholder="One item per line&#10;  - Sub-item"><?= htmlspecialchars($reqForm['items'] ?? '') ?></textarea>
                                                 </div>
                                                 <div>
                                                     <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1" for="office-req-notes-<?= htmlspecialchars($feeKey) ?>">Other notes (non-fee)</label>
-                                                    <textarea id="office-req-notes-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][notes]" rows="8" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm leading-relaxed bg-white" placeholder="Legal basis, reminders…"><?= htmlspecialchars($reqForm['notes'] ?? '') ?></textarea>
+                                                    <textarea id="office-req-notes-<?= htmlspecialchars($feeKey) ?>" name="office_requirements[<?= htmlspecialchars($feeKey) ?>][notes]"<?= settingsDefaultAttr($officeRequirementsDefaults[$feeKey]['notes'] ?? '') ?> rows="8" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm leading-relaxed bg-white" placeholder="Legal basis, reminders…"><?= htmlspecialchars($reqForm['notes'] ?? '') ?></textarea>
                                                 </div>
                                             </div>
                                             <?php endif; ?>

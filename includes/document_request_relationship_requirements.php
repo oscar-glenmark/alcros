@@ -346,6 +346,17 @@ function documentRequestRelationshipRequirementsFormValues(): array
     return $values;
 }
 
+/** Built-in (default) form values of one relationship. @return array{items: string, notes: string} */
+function documentRequestRelationshipDefaultFormEntry(string $docType, string $slug): array
+{
+    $default = documentRequestRelationshipRequirementsBuiltin()[$docType][$slug] ?? ['items' => [], 'notes' => []];
+
+    return [
+        'items' => serializeRequirementsItemsToText(normalizeRequirementsItems($default['items'] ?? [])),
+        'notes' => implode("\n", requirementsCleanNoteLines(implode("\n", array_map('strval', $default['notes'] ?? [])))),
+    ];
+}
+
 /** @param array<string, mixed> $postBlock */
 function saveDocumentRequestRelationshipRequirementsFromPost(array $postBlock): void
 {
@@ -365,23 +376,13 @@ function saveDocumentRequestRelationshipRequirementsFromPost(array $postBlock): 
             }
 
             $items = parseRequirementsItemsFromText((string) ($block['items'] ?? ''));
+            $notes = requirementsCleanNoteLines((string) ($block['notes'] ?? ''));
 
-            $noteLines = preg_split('/\R/u', (string) ($block['notes'] ?? '')) ?: [];
-            $notes = [];
-            foreach ($noteLines as $line) {
-                $line = trim((string) $line);
-                if ($line === '') {
-                    continue;
-                }
-                if (function_exists('mb_strlen') && mb_strlen($line) > 500) {
-                    $line = mb_substr($line, 0, 500);
-                } elseif (strlen($line) > 500) {
-                    $line = substr($line, 0, 500);
-                }
-                $notes[] = $line;
-                if (count($notes) >= 12) {
-                    break;
-                }
+            // Unchanged from the built-in default: not stored, so it keeps following the default.
+            $default = documentRequestRelationshipDefaultFormEntry($docType, $slug);
+            if (serializeRequirementsItemsToText($items) === requirementsCanonicalItemsText($default['items'])
+                && implode("\n", $notes) === $default['notes']) {
+                continue;
             }
 
             if (!isset($out[$docType])) {

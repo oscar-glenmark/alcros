@@ -218,6 +218,67 @@ function normalizeRequirementsItems(array $items): array
     return $out;
 }
 
+/** Checklist text as it would be saved (same parse rules as Save), for comparing with the default. */
+function requirementsCanonicalItemsText(string $text): string
+{
+    return serializeRequirementsItemsToText(parseRequirementsItemsFromText($text));
+}
+
+/** Note lines as saved: trimmed, blank lines dropped, 500 characters each, at most 12. @return list<string> */
+function requirementsCleanNoteLines(string $text): array
+{
+    $notes = [];
+    foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+        $line = trim((string) $line);
+        if ($line === '') {
+            continue;
+        }
+        if (function_exists('mb_strlen') && mb_strlen($line) > 500) {
+            $line = mb_substr($line, 0, 500);
+        } elseif (strlen($line) > 500) {
+            $line = substr($line, 0, 500);
+        }
+        $notes[] = $line;
+        if (count($notes) >= 12) {
+            break;
+        }
+    }
+
+    return $notes;
+}
+
+/** Built-in (default) form values of one service. @return array{subtitle: string, lead: string, items: string, notes: string} */
+function officeRequirementsDefaultFormEntry(string $key): array
+{
+    officeRequirementsEnsureBuiltinLoaded();
+    $builtin = appointmentServiceRequirementsBuiltinSpec($key);
+
+    return [
+        'subtitle' => (string) ($builtin['subtitle'] ?? ''),
+        'lead'     => (string) ($builtin['lead'] ?? ''),
+        'items'    => serializeRequirementsItemsToText($builtin['items'] ?? []),
+        'notes'    => implode("\n", appointmentServiceRequirementsNonFeeNotes($builtin)),
+    ];
+}
+
+/** Form values normalized the way Save stores them. @return array{subtitle: string, lead: string, items: string, notes: string} */
+function officeRequirementsCanonicalFormEntry(array $form): array
+{
+    $lead = trim((string) ($form['lead'] ?? ''));
+    if (function_exists('mb_strlen') && mb_strlen($lead) > 2000) {
+        $lead = mb_substr($lead, 0, 2000);
+    } elseif (strlen($lead) > 2000) {
+        $lead = substr($lead, 0, 2000);
+    }
+
+    return [
+        'subtitle' => trim((string) ($form['subtitle'] ?? '')),
+        'lead'     => $lead,
+        'items'    => requirementsCanonicalItemsText((string) ($form['items'] ?? '')),
+        'notes'    => implode("\n", requirementsCleanNoteLines((string) ($form['notes'] ?? ''))),
+    ];
+}
+
 /** @return array{subtitle: string, lead: string, items: string, notes: string} */
 function officeRequirementsFormEntryForKey(string $key): array
 {
@@ -277,33 +338,16 @@ function saveOfficeRequirementsFromPost(array $postRequirements): void
             $block = [];
         }
 
-        $subtitle = trim((string) ($block['subtitle'] ?? ''));
-        $lead = trim((string) ($block['lead'] ?? ''));
-        if (function_exists('mb_strlen') && mb_strlen($lead) > 2000) {
-            $lead = mb_substr($lead, 0, 2000);
-        } elseif (strlen($lead) > 2000) {
-            $lead = substr($lead, 0, 2000);
+        $canonical = officeRequirementsCanonicalFormEntry($block);
+        // Unchanged from the built-in default: not stored, so the service keeps following the default.
+        if ($canonical === officeRequirementsCanonicalFormEntry(officeRequirementsDefaultFormEntry($key))) {
+            continue;
         }
 
+        $subtitle = $canonical['subtitle'];
+        $lead = $canonical['lead'];
         $items = parseRequirementsItemsFromText((string) ($block['items'] ?? ''));
-
-        $noteLines = preg_split('/\R/u', (string) ($block['notes'] ?? '')) ?: [];
-        $notes = [];
-        foreach ($noteLines as $line) {
-            $line = trim((string) $line);
-            if ($line === '') {
-                continue;
-            }
-            if (function_exists('mb_strlen') && mb_strlen($line) > 500) {
-                $line = mb_substr($line, 0, 500);
-            } elseif (strlen($line) > 500) {
-                $line = substr($line, 0, 500);
-            }
-            $notes[] = $line;
-            if (count($notes) >= 12) {
-                break;
-            }
-        }
+        $notes = requirementsCleanNoteLines((string) ($block['notes'] ?? ''));
 
         $out[$key] = [
             'subtitle' => $subtitle,

@@ -224,3 +224,61 @@
     outline: 2px solid #dc2626;
     outline-offset: 1px;
 }
+
+/* Requirement card hint behind an info icon (tap/click, hover or keyboard focus) */
+.citizen-req-upload {
+    position: relative;
+}
+
+.citizen-req-upload__info {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: #2563eb;
+    cursor: pointer;
+}
+
+.citizen-req-upload__info:hover,
+.citizen-req-upload.is-info-open .citizen-req-upload__info {
+    background: #dbeafe;
+}
+
+.citizen-req-upload__info:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+}
+
+.citizen-req-upload__tip {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    margin-top: 0.15rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #bfdbfe;
+    border-radius: 0.6rem;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.45;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+}
+
+.citizen-req-upload.is-info-open .citizen-req-upload__tip,
+.citizen-req-upload:has(.citizen-req-upload__info:focus-visible) .citizen-req-upload__tip {
+    display: block;
+}
+
+@media (hover: hover) {
+    .citizen-req-upload:has(.citizen-req-upload__info:hover) .citizen-req-upload__tip {
+        display: block;
+    }
+}

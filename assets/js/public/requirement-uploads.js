@@ -103,6 +103,35 @@
         sync();
     }
 
+    // Info icon on each document card: tap/click toggles the hint bubble; outside click or Escape closes it.
+    function closeInfoTips(except) {
+        document.querySelectorAll('.citizen-req-upload.is-info-open').forEach(function (card) {
+            if (card === except) return;
+            card.classList.remove('is-info-open');
+            var b = card.querySelector('[data-req-info]');
+            if (b) b.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('[data-req-info]');
+        if (!btn) {
+            if (!(e.target.closest && e.target.closest('.citizen-req-upload__tip'))) closeInfoTips(null);
+            return;
+        }
+        e.preventDefault();
+        var card = btn.closest('.citizen-req-upload');
+        if (!card) return;
+        closeInfoTips(card);
+        var open = !card.classList.contains('is-info-open');
+        card.classList.toggle('is-info-open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeInfoTips(null);
+    });
+
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-req-uploads-root]').forEach(function (root) {
             if (window.AlcrosForms && typeof window.AlcrosForms.initIdUploadPreview === 'function') {

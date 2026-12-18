@@ -504,7 +504,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="tel" name="phone" required placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" value="<?= htmlspecialchars($phone) ?>" class="w-full bg-gray-50 border rounded-xl px-4 py-2.5 text-sm">
             </div>
             <div>
-                <label class="text-[11px] font-bold mb-2 block">Upload Valid IDs (e.g. National ID, Driver's License) <span class="citizen-required-mark" aria-hidden="true">*</span></label>
+                <label class="text-[11px] font-bold mb-2 block">Upload Valid IDs (e.g. National ID, Driver's License) <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span></label>
                 <p class="text-[10px] text-gray-500 -mt-1 mb-2">Accepted: National ID (PhilSys), Driver's License, Passport, UMID, PRC ID, Postal ID, Voter's ID, or Senior Citizen ID. Upload the front and back.</p>
                 <div class="grid grid-cols-2 gap-4">
                     <label class="citizen-id-upload" data-id-upload>
@@ -550,7 +550,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             </div>
             <div>
-                <label class="text-[11px] font-bold mb-1 block">Selfie Holding Your Valid ID <span class="citizen-required-mark" aria-hidden="true">*</span></label>
+                <label class="text-[11px] font-bold mb-1 block">Selfie Holding Your Valid ID <span class="citizen-req-upload__tag citizen-req-upload__tag--required">Required</span></label>
                 <p class="text-[10px] text-gray-500 mb-2">Take a clear photo of your face while holding the same valid ID beside it. Your face and the name on the ID must both be readable. Staff use this to confirm the booking is really yours.</p>
                 <div class="grid grid-cols-2 gap-4">
                     <label class="citizen-id-upload" data-id-upload>

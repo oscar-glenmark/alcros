@@ -15,7 +15,7 @@ if (!isAdmin()) {
 
 $activePage = $activePage ?? basename($_SERVER['PHP_SELF']);
 
-function sidebarLink(string $page, string $label, string $icon, string $active, bool $liveBadge = false, ?string $countBadgeId = null, array $query = []): string
+function sidebarLink(string $page, string $label, string $icon, string $active, bool $liveBadge = false, ?string $countBadgeId = null, array $query = [], ?string $overdueBadgeId = null): string
 {
     $isActive = ($page === $active);
     $class = $isActive ? 'active-nav' : 'sidebar-item';
@@ -34,7 +34,11 @@ function sidebarLink(string $page, string $label, string $icon, string $active, 
     if ($liveBadge) {
         $inner = '<div class="flex items-center min-w-0 flex-1">' . $iconHtml . '<span class="sidebar-link-label">' . htmlspecialchars($label) . '</span></div>' . $badge;
     } elseif ($countBadgeId) {
-        $inner = '<div class="flex items-center min-w-0 flex-1">' . $iconHtml . '<span class="sidebar-link-label">' . htmlspecialchars($label) . '</span></div>' . $countBadge;
+        // Overdue items (filled in by notifications.js), e.g. "2 late".
+        $overdueBadge = $overdueBadgeId
+            ? '<span id="' . htmlspecialchars($overdueBadgeId) . '" class="sidebar-overdue-pill hidden" title="Overdue">0 late</span>'
+            : '';
+        $inner = '<div class="flex items-center min-w-0 flex-1">' . $iconHtml . '<span class="sidebar-link-label">' . htmlspecialchars($label) . '</span></div>' . $overdueBadge . $countBadge;
     } else {
         $inner = $iconHtml . '<span class="sidebar-link-label">' . htmlspecialchars($label) . '</span>';
     }
@@ -130,8 +134,8 @@ $mobileMoreActive = !in_array($activePage, $mobilePrimaryPages, true);
         <?= sidebarLink('dashboard.php', 'Dashboard', 'layout-dashboard', $activePage) ?>
         <?= sidebarLink('notifications.php', staffPortalInboxLabel(), 'bell', $activePage, false, 'sidebar-notif-badge') ?>
         <?php if (!isAdmin()): ?>
-        <?= sidebarLink('manage_request.php', 'Manage Requests', 'file-text', $activePage, false, 'sidebar-request-badge') ?>
-        <?= sidebarLink('appointment.php', 'Manage Appointments', 'calendar', $activePage, false, 'sidebar-appt-badge') ?>
+        <?= sidebarLink('manage_request.php', 'Manage Requests', 'file-text', $activePage, false, 'sidebar-request-badge', [], 'sidebar-request-overdue') ?>
+        <?= sidebarLink('appointment.php', 'Manage Appointments', 'calendar', $activePage, false, 'sidebar-appt-badge', [], 'sidebar-appt-overdue') ?>
         <?php endif; ?>
         <?= sidebarLink('records.php', 'Records', 'book-open', $activePage) ?>
         <?php if (isAdmin()): ?>

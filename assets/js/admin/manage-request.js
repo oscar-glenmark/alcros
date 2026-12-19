@@ -259,6 +259,22 @@
     }
 
     function confirmManageAction(form, msg, action, loadingMessage) {
+        // Visit date already passed: pick a new schedule instead of a plain "Accept?".
+        var rescheduleWrap = form.closest('#modalRequestDetailActions, #requestDetailActions');
+        var rescheduleData = rescheduleWrap && rescheduleWrap._requestData;
+        if (action === 'verified' && rescheduleData && rescheduleData.visit_passed && window.AlcrosVisitReschedule) {
+            window.AlcrosVisitReschedule.ask({
+                bookingType: 'certificate',
+                oldSchedule: rescheduleData.appointment,
+                code: rescheduleData.tracking_code
+            }).then(function (choice) {
+                if (!choice) return;
+                window.AlcrosVisitReschedule.applyToForm(form, choice);
+                submitManageForm(form, loadingMessage);
+            });
+            return;
+        }
+
         if (isManageRejectAction(action) && window.AlcrosConfirm && typeof window.AlcrosConfirm.askWithReason === 'function') {
             window.AlcrosConfirm.askWithReason(msg, {
                 label: 'Reason for rejection',
@@ -661,6 +677,9 @@
 
         actionsWrap.appendChild(group);
         actionsWrap.classList.remove('hidden');
+        if (window.AlcrosRequirementUploads && typeof window.AlcrosRequirementUploads.gateActions === 'function') {
+            window.AlcrosRequirementUploads.gateActions(actionsWrap, 'request', data.id);
+        }
         if (window.lucide && typeof lucide.createIcons === 'function') {
             lucide.createIcons();
         }

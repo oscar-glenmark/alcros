@@ -17,7 +17,7 @@ ensureCitizenNotifyColumns($pdo);
 
 function appointmentStatusFilters(): array
 {
-    return ['all', 'scheduled', 'confirmed', 'completed', 'no_show', 'cancelled', 'all_appointments', 'recently_deleted', 'follow_ups'];
+    return ['all', 'scheduled', 'confirmed', 'completed', 'no_show', 'cancelled', 'all_appointments', 'recently_deleted', 'follow_ups', 'overdue'];
 }
 
 function appointmentsRedirectFilters(): array
@@ -253,10 +253,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ));
             }
         }
-        if ($id > 0 && updateAppointmentStatus($pdo, $id, $status, $rejectionReason)) {
+        if ($id > 0 && $status === 'confirmed' && ($docsBlock = requirementUploadAcceptBlockMessage($pdo, 'appointment', $id)) !== null) {
+            if ($isAjax) {
+                appointmentJsonResponse(false, $docsBlock);
+            }
+            appointmentFlashSet('error', $docsBlock);
+            redirectWithAuth('appointment.php', array_filter(
+                [
+                    'date'   => $viewDate,
+                    'status' => $filters['status'] !== 'all' ? $filters['status'] : null,
+                    'q'      => trim($filters['q']) !== '' ? trim($filters['q']) : null,
+                ]
+            ));
+        }
+        // Visit time already passed: staff pick a new schedule (or "any working day") first.
+        $rescheduleUndo = null;
+        if ($id > 0 && $status === 'confirmed' && ($rescheduleError = visitReschedulePrepare($pdo, 'appointment', $id, $rescheduleUndo)) !== null) {
+            if ($isAjax) {
+                appointmentJsonResponse(false, $rescheduleError);
+            }
+            appointmentFlashSet('error', $rescheduleError);
+            redirectWithAuth('appointment.php', array_filter(
+                [
+                    'date'   => $viewDate,
+                    'status' => $filters['status'] !== 'all' ? $filters['status'] : null,
+                    'q'      => trim($filters['q']) !== '' ? trim($filters['q']) : null,
+                ]
+            ));
+        }
+        $rescheduleMode = $status === 'confirmed' ? visitRescheduleNotice() : null;
+        $statusSaved = $id > 0 && updateAppointmentStatus($pdo, $id, $status, $rejectionReason);
+        if ($statusSaved) {
+            visitRescheduleCommitLog();
+            visitRescheduleNotice(null, true);
+        } else {
+            visitRescheduleRollback($rescheduleUndo);
+        }
+        if ($statusSaved) {
             clearStaffResourceLock($pdo, STAFF_LOCK_TYPE_APPOINTMENT, $id);
             $responseOk = true;
-            $responseMessage = match ($status) {
+            $responseMessage = match (true) {
+                $status === 'confirmed' && $rescheduleMode === 'new'  => 'Appointment confirmed with a new schedule - citizen will be notified.',
+                $status === 'confirmed' && $rescheduleMode === 'skip' => 'Appointment confirmed - the citizen was told to visit on any working day.',
+                default => null,
+            } ?? match ($status) {
                 'confirmed' => 'Appointment confirmed - citizen will be notified.',
                 'completed' => 'Appointment marked completed.',
                 'cancelled' => 'Appointment rejected - citizen will be notified.',
@@ -417,8 +457,10 @@ $filterLabels = [
     'all_appointments' => 'All Appointments',
     'recently_deleted' => 'Recently Deleted',
     'follow_ups'       => 'Upcoming follow-ups',
+    'overdue'          => 'Overdue Appointments',
 ];
 $currentFilterLabel = $filterLabels[$filterStatus] ?? 'Awaiting Queue';
+$overdueAppointmentCount = countOverdueAppointments($pdo);
 $showSidePanel = !$isFollowUpsView && !in_array($filterStatus, ['completed', 'confirmed', 'recently_deleted'], true);
 $isRecentlyDeletedView = $filterStatus === 'recently_deleted';
 $showBulkActions = !$isFollowUpsView && $isRecentlyDeletedView;
@@ -455,7 +497,11 @@ if ($isSearchMode) {
     $params[] = $viewDate;
 }
 
-if ($search !== '') {
+if ($filterStatus === 'overdue') {
+    [$overdueSql, $overdueParams] = overdueAppointmentSql('a');
+    $sql .= ' AND ' . $overdueSql;
+    $params = array_merge($params, $overdueParams);
+} elseif ($search !== '') {
     if ($filterStatus !== 'all' && $filterStatus !== '' && $filterStatus !== 'all_appointments') {
         $sql .= ' AND a.status = ?';
         $params[] = $filterStatus;
@@ -547,6 +593,12 @@ $pageHeaderMeta = $awaitingAllDates
                     ?></h2>
                     <p class="manage-section__hint">Click a card to filter the list below</p>
                 </div>
+                <?= visitOverdueBannerHtml(
+                    $overdueAppointmentCount,
+                    'appointment',
+                    buildAuthUrl('appointment.php', ['status' => 'overdue']) . '#appointmentsBody',
+                    $filterStatus === 'overdue'
+                ) ?>
                 <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7 gap-3">
                 <?php foreach ($statCards as $card):
                     $cardFilter = $card['filter'];
@@ -835,7 +887,7 @@ $pageHeaderMeta = $awaitingAllDates
                             <?php if ($isSearchMode): ?>
                             <td><span class="manage-date"><?= htmlspecialchars(formatDateEmailDisplay($ap['appointment_date'])) ?></span></td>
                             <?php endif; ?>
-                            <td class="manage-col-visit"><?= manageTableDateTimeHtml($ap['appointment_date'] ?? null, $ap['appointment_time'] ?? null) ?></td>
+                            <td class="manage-col-visit"><?= manageTableDateTimeHtml($ap['appointment_date'] ?? null, $ap['appointment_time'] ?? null) ?><?= visitAlertTagHtml(appointmentVisitAlert($ap)) ?></td>
                             <?php if ($isRecentlyDeletedView): ?>
                             <td class="manage-col-submitted"><?= !empty($ap['deleted_at']) ? manageTableDateTimeHtml($ap['deleted_at']) : manageTableDateTimeHtml(null) ?></td>
                             <?php endif; ?>
@@ -1118,6 +1170,7 @@ $pageHeaderMeta = $awaitingAllDates
     <?= scriptTag('core/staff-id-view.js') ?>
     <?= scriptTag('admin/id-preview.js') ?>
     <?= scriptTag('admin/requirement-uploads.js') ?>
+    <?= scriptTag('admin/visit-reschedule.js') ?>
     <?= scriptTag('core/page-config.js') ?>
     <?= scriptTag('core/admin-search.js') ?>
     <?= scriptTag('core/manage-list-search.js') ?>

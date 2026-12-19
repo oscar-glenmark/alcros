@@ -7,6 +7,7 @@
         queue:           { icon: 'users', label: 'Queue' },
         appointment:     { icon: 'calendar', label: 'Appointment' },
         requirement_reupload: { icon: 'file-up', label: 'Re-uploaded' },
+        overdue:         { icon: 'alarm-clock', label: 'Overdue' },
         system:          { icon: 'alert-triangle', label: 'System' }
     };
 
@@ -25,7 +26,7 @@
     function filterForPortalRole(all, roleOverride) {
         var role = roleOverride || portalRole();
         var isAdmin = role === 'administrator';
-        var operational = { pending_request: 1, ready_pickup: 1, queue: 1, appointment: 1, requirement_reupload: 1 };
+        var operational = { pending_request: 1, ready_pickup: 1, queue: 1, appointment: 1, requirement_reupload: 1, overdue: 1 };
 
         return (all || []).filter(function (n) {
             var type = n && n.type ? String(n.type) : '';
@@ -213,6 +214,20 @@
         updateBadgeEl(document.getElementById('sidebar-appt-badge'), appointments);
         updateBadgeEl(document.getElementById('mobile-tab-request-badge'), requests);
         updateBadgeEl(document.getElementById('mobile-tab-appt-badge'), appointments);
+        updateOverduePill(document.getElementById('sidebar-request-overdue'), parseInt((counts || {}).overdue_requests, 10) || 0);
+        updateOverduePill(document.getElementById('sidebar-appt-overdue'), parseInt((counts || {}).overdue_appointments, 10) || 0);
+    }
+
+    /** Side menu "2 late" pill: overdue requests / appointments, shown even after the bell is read. */
+    function updateOverduePill(pill, count) {
+        if (!pill) return;
+        if (count > 0) {
+            pill.textContent = (count > 99 ? '99+' : String(count)) + ' late';
+            pill.setAttribute('title', count + ' overdue');
+            pill.classList.remove('hidden');
+        } else {
+            pill.classList.add('hidden');
+        }
     }
 
     function updateAllBadges(all, counts) {

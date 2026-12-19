@@ -1452,3 +1452,43 @@ body.admin-sidebar-minimized .admin-sidebar button {
         display: none !important;
     }
 }
+
+/* Overdue pill on Manage Requests / Appointments ("2 late"). */
+.sidebar-overdue-pill {
+    flex-shrink: 0;
+    margin-left: auto;
+    margin-right: 0.35rem;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid #fecaca;
+    border-radius: 999px;
+    background: #fff1f2;
+    color: #be123c;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.sidebar-overdue-pill.hidden {
+    display: none;
+}
+
+.sidebar-overdue-pill + span {
+    margin-left: 0 !important;
+}
+
+.active-nav .sidebar-overdue-pill {
+    border-color: rgba(255, 255, 255, 0.7);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+
+body.admin-sidebar-minimized .sidebar-overdue-pill {
+    display: none !important;
+}
+
+@media (max-width: 1023px) {
+    body:not(.admin-sidebar-drawer-open) .sidebar-overdue-pill {
+        display: none !important;
+    }
+}

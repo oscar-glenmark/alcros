@@ -18,7 +18,7 @@ try {
     $notifications = filterStaffPortalNotifications(fetchNotifications($pdo, $limit), $forAdministrator);
 
     $counts = $forAdministrator
-        ? ['pending_requests' => 0, 'pending_appointments' => 0]
+        ? ['pending_requests' => 0, 'pending_appointments' => 0, 'overdue_requests' => 0, 'overdue_appointments' => 0]
         : fetchSidebarActionCounts($pdo);
 
     apiJsonResponse([

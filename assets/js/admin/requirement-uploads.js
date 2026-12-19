@@ -122,12 +122,80 @@
         }
     }
 
+    /** Open document count per owner, from the last render. */
+    var docState = {};
+
+    var GATED_ACTION = { request: 'verified', appointment: 'confirmed' };
+    var OWNER_FIELD = { request: 'request_id', appointment: 'appointment_id' };
+
+    /**
+     * Grey out Accept Request / Confirm while uploaded documents are not all accepted.
+     * The server checks too; this only saves the staff a refused click.
+     */
+    function gateActions(root, context, id) {
+        var action = GATED_ACTION[context];
+        var field = OWNER_FIELD[context];
+        if (!action || !id || !root) return;
+        var open = docState[cacheKey(context, id)] || 0;
+        var buttons = root.querySelectorAll('.manage-action-trigger[data-manage-action="' + action + '"]');
+        Array.prototype.forEach.call(buttons, function (btn) {
+            var form = btn.closest('form');
+            var input = form ? form.querySelector('input[name="' + field + '"]') : null;
+            if (!input || String(input.value) !== String(id)) return;
+            var wrap = form.parentElement && form.parentElement.parentElement;
+            var hint = wrap ? wrap.querySelector(':scope > .manage-detail-actions__docs-wait') : null;
+            if (open > 0) {
+                var text = 'Review all documents first: ' + open + ' left.';
+                btn.disabled = true;
+                btn.setAttribute('aria-disabled', 'true');
+                btn.setAttribute('title', text);
+                btn.setAttribute('data-docs-wait', '1');
+                if (wrap && !hint) {
+                    hint = document.createElement('p');
+                    hint.className = 'manage-detail-actions__docs-wait';
+                    wrap.insertBefore(hint, form.parentElement);
+                }
+                if (hint) hint.textContent = text;
+            } else if (btn.getAttribute('data-docs-wait') === '1') {
+                btn.disabled = false;
+                btn.removeAttribute('aria-disabled');
+                btn.removeAttribute('title');
+                btn.removeAttribute('data-docs-wait');
+                if (hint) hint.remove();
+            }
+        });
+    }
+
+    /** Uploaded documents not accepted yet (Not reviewed or Needs re-upload). */
+    function openCount(all) {
+        return all.filter(function (item) { return item.url && item.status !== 'accepted'; }).length;
+    }
+
+    /** Tell the request / appointment screen so it can enable Accept / Confirm. */
+    function announce(section, payload, all) {
+        var detail = {
+            context: section.getAttribute('data-req-context') || '',
+            id: section.getAttribute('data-req-owner') || '',
+            open: openCount(all),
+            locked: !!(payload && payload.locked)
+        };
+        section.setAttribute('data-req-open', String(detail.open));
+        docState[cacheKey(detail.context, detail.id)] = detail.open;
+        gateActions(document, detail.context, detail.id);
+        try {
+            document.dispatchEvent(new CustomEvent('alcros:req-docs-state', { detail: detail }));
+        } catch (e) { /* old browsers: the server still checks */ }
+    }
+
     function render(section, payload, readOnly) {
         var all = (payload && payload.items) || [];
         var idItems = all.filter(function (item) { return item.is_id; });
         var items = all.filter(function (item) { return !item.is_id; });
         var s = payload && payload.summary ? payload.summary : {};
+        var locked = !!(payload && payload.locked);
+        readOnly = readOnly || locked;
 
+        announce(section, payload, all);
         renderIdRows(section, idItems, readOnly);
 
         var notifyBar = '';
@@ -142,7 +210,11 @@
                 '</div>';
         }
 
-        if (!items.length && !notifyBar) {
+        var lockNote = locked && payload.lock_message
+            ? '<p class="admin-req-uploads__locked">' + esc(payload.lock_message) + '</p>'
+            : '';
+
+        if (!items.length && !notifyBar && !(lockNote && idItems.length)) {
             section.innerHTML = '';
             section.classList.add('hidden');
             return;
@@ -174,7 +246,7 @@
 
         section.classList.remove('hidden');
         section.classList.toggle('is-notify-only', !items.length);
-        section.innerHTML = docsHtml + notifyBar +
+        section.innerHTML = lockNote + docsHtml + notifyBar +
             (items.length ? '<ul class="admin-req-uploads__list">' + items.map(function (item) { return itemHtml(item, readOnly); }).join('') + '</ul>' : '');
 
         if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -387,6 +459,7 @@
 
     global.AlcrosRequirementUploads = {
         load: load,
-        warningFor: warningFor
+        warningFor: warningFor,
+        gateActions: gateActions
     };
 })(window);

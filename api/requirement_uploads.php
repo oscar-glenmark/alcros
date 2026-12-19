@@ -32,30 +32,7 @@ if ($contextId <= 0) {
 /** @return array{0: string, 1: int}|null owner type and id holding the uploads */
 function requirementUploadsResolveOwner(PDO $pdo, string $context, int $id): ?array
 {
-    if ($context === 'request') {
-        $stmt = $pdo->prepare('SELECT id FROM document_requests WHERE id = ? LIMIT 1');
-        $stmt->execute([$id]);
-
-        return $stmt->fetchColumn() !== false ? [REQUIREMENT_UPLOAD_OWNER_REQUEST, $id] : null;
-    }
-
-    $stmt = $pdo->prepare('SELECT id, tracking_code FROM appointments WHERE id = ? LIMIT 1');
-    $stmt->execute([$id]);
-    $row = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$row) {
-        return null;
-    }
-    $trackingCode = trim((string) ($row['tracking_code'] ?? ''));
-    if ($trackingCode !== '') {
-        $reqStmt = $pdo->prepare('SELECT id FROM document_requests WHERE tracking_code = ? ORDER BY id DESC LIMIT 1');
-        $reqStmt->execute([$trackingCode]);
-        $requestId = $reqStmt->fetchColumn();
-        if ($requestId !== false) {
-            return [REQUIREMENT_UPLOAD_OWNER_REQUEST, (int) $requestId];
-        }
-    }
-
-    return [REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $id];
+    return requirementUploadResolveOwnerForContext($pdo, $context, $id);
 }
 
 try {
@@ -67,6 +44,13 @@ try {
         apiError('Record not found.', 404);
     }
     [$ownerType, $ownerId] = $owner;
+
+    $contact = requirementUploadOwnerContact($pdo, $ownerType, $ownerId);
+    // After Accept / Confirm the documents are final: no more review changes or re-upload requests.
+    $locked = $contact !== null && requirementUploadReviewLocked($ownerType, (string) ($contact['status'] ?? ''));
+    if ($method === 'POST' && $locked) {
+        apiError(requirementUploadLockMessage($ownerType), 409);
+    }
 
     $notice = null;
     if ($method === 'POST' && ($_POST['action'] ?? '') === 'notify') {
@@ -134,7 +118,6 @@ try {
 
     $payload = requirementUploadViewPayload(requirementUploadFetchRows($pdo, $ownerType, $ownerId));
     $open = false;
-    $contact = requirementUploadOwnerContact($pdo, $ownerType, $ownerId);
     if ($contact) {
         $open = requirementUploadOwnerIsOpen($ownerType, $contact);
     }
@@ -142,7 +125,9 @@ try {
         'items'   => $payload['items'],
         'summary' => $payload['summary'],
         'badge'   => requirementUploadBadgeInfo($payload['summary']),
-        'can_notify' => $open,
+        'can_notify' => $open && !$locked,
+        'locked'  => $locked,
+        'lock_message' => $locked ? requirementUploadLockMessage($ownerType) : '',
         'notice'  => $notice,
     ]);
 } catch (Throwable $e) {

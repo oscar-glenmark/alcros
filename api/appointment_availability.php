@@ -15,6 +15,29 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
 
 try {
     $pdo = getDB();
+
+    // ?find_next=1: the first day from $date (never before today) that still has a free time.
+    if (($_GET['find_next'] ?? '') === '1') {
+        $day = max($date, date('Y-m-d'));
+        for ($i = 0; $i < 60; $i++) {
+            $candidate = buildAppointmentAvailability($pdo, $day, $bookingType);
+            $hasFree = false;
+            foreach (array_merge($candidate['morning_slots'], $candidate['afternoon_slots']) as $slot) {
+                if (!empty($slot['available'])) {
+                    $hasFree = true;
+                    break;
+                }
+            }
+            if (!empty($candidate['bookable']) && $hasFree) {
+                apiJsonResponse($candidate);
+            }
+            $day = date('Y-m-d', strtotime($day . ' +1 day'));
+        }
+        $payload = buildAppointmentAvailability($pdo, max($date, date('Y-m-d')), $bookingType);
+        $payload['none_found'] = true;
+        apiJsonResponse($payload);
+    }
+
     $payload = buildAppointmentAvailability($pdo, $date, $bookingType);
 
     if ($time !== '') {

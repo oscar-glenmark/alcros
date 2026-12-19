@@ -25,6 +25,7 @@ $adminSettingKeys = [
     'maintenance_mode', 'allow_public_requests', 'notification_email',
     'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass',
     'sms_enabled', 'iprog_api_token', 'iprog_sender_name',
+    'overdue_request_days', 'auto_no_show_days',
 ];
 
 $defaults = [
@@ -50,6 +51,8 @@ $defaults = [
     'sms_enabled'             => '0',
     'iprog_api_token'         => '',
     'iprog_sender_name'       => '',
+    'overdue_request_days'    => (string) VISIT_OVERDUE_REQUEST_DAYS_DEFAULT,
+    'auto_no_show_days'       => '0',
 ];
 
 function currentStaffRow(PDO $pdo, string $staffId): ?array
@@ -162,6 +165,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $apiKey = (string) ($_POST['iprog_api_token'] ?? '');
                     if ($apiKey !== '' && $apiKey !== $smtpPassMask) {
                         if (setSettingIfChanged($key, $apiKey, $default)) {
+                            $settingsChanged = true;
+                        }
+                    }
+                } elseif ($key === 'overdue_request_days' || $key === 'auto_no_show_days') {
+                    if (isset($_POST[$key])) {
+                        // Whole days: overdue after 1-30, auto no-show 0 (off) to 30.
+                        $min = $key === 'overdue_request_days' ? 1 : 0;
+                        $newValue = (string) max($min, min(30, (int) trim((string) $_POST[$key])));
+                        if (setSettingIfChanged($key, $newValue, $default)) {
                             $settingsChanged = true;
                         }
                     }
@@ -1300,6 +1312,26 @@ $pageSubtitle = 'Manage your account, security' . ($isAdmin ? ', staff accounts,
                                             </div>
                                         </details>
                                         <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <details class="config-section group rounded-xl border border-slate-200 overflow-hidden">
+                                <summary class="flex items-center justify-between gap-3 px-4 py-3.5 bg-slate-50 hover:bg-slate-100/80 font-semibold text-sm text-slate-800">
+                                    <span class="flex items-center gap-2"><i data-lucide="alarm-clock" class="w-4 h-4 text-slate-500"></i> Late Requests &amp; Appointments</span>
+                                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 config-chevron"></i>
+                                </summary>
+                                <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100" data-default-group>
+                                    <div class="sm:col-span-2 settings-default-row"><p class="text-[10px] text-slate-500">When staff see the red Overdue warning, and whether old appointments close on their own.</p><?= settingsDefaultToolbar() ?></div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1" for="overdueRequestDays">Request is overdue after (days)</label>
+                                        <input type="number" id="overdueRequestDays" name="overdue_request_days" min="1" max="30" step="1"<?= settingsDefaultAttr($defaults['overdue_request_days'] ?? '2') ?> value="<?= htmlspecialchars($settings['overdue_request_days']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm">
+                                        <p class="text-[10px] text-slate-400 mt-1">A pending request is also overdue as soon as its visit date passes.</p>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1" for="autoNoShowDays">Auto no-show after (days)</label>
+                                        <input type="number" id="autoNoShowDays" name="auto_no_show_days" min="0" max="30" step="1"<?= settingsDefaultAttr($defaults['auto_no_show_days'] ?? '0') ?> value="<?= htmlspecialchars($settings['auto_no_show_days']) ?>" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm">
+                                        <p class="text-[10px] text-slate-400 mt-1">0 = off. A confirmed appointment still open this many days after its date is marked No-show, and the citizen is told to book again.</p>
                                     </div>
                                 </div>
                             </details>

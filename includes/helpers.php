@@ -5045,7 +5045,7 @@ function manageRequestManageAwaitingAllDates(array $filters): bool
         return !($filters['date_explicit'] ?? false);
     }
 
-    return in_array($status, ['all', '', 'pending', 'rejected', 'recently_deleted'], true);
+    return in_array($status, ['all', '', 'pending', 'rejected', 'recently_deleted', 'overdue'], true);
 }
 
 function manageRequestListUsesVisitDate(array $filters): bool
@@ -5065,7 +5065,7 @@ function manageRequestListUsesVisitDate(array $filters): bool
 function manageRequestsListFilters(array $input, ?PDO $pdo = null): array
 {
     $status = (string) ($input['status'] ?? 'all');
-    if (!in_array($status, ['all', 'pending', 'ready', 'rejected', 'completed', 'no_show', 'all_requests', 'recently_deleted'], true)) {
+    if (!in_array($status, ['all', 'pending', 'ready', 'rejected', 'completed', 'no_show', 'all_requests', 'recently_deleted', 'overdue'], true)) {
         $status = 'all';
     }
 
@@ -5369,7 +5369,11 @@ function manageRequestsListSql(array $filters): array
     } else {
         $sql .= ' AND deleted_at IS NULL';
     }
-    if ($search !== '') {
+    if ($status === 'overdue') {
+        [$overdueSql, $overdueParams] = overdueRequestSql();
+        $sql .= ' AND ' . $overdueSql;
+        $params = array_merge($params, $overdueParams);
+    } elseif ($search !== '') {
         if ($status === 'no_show') {
             $sql .= documentRequestVisitNoShowExistsSql('document_requests');
         } elseif ($status !== 'all' && $status !== '' && $status !== 'all_requests' && $status !== 'recently_deleted') {
@@ -5397,7 +5401,16 @@ function manageRequestsListSql(array $filters): array
     [$searchSql, $searchParams] = documentRequestSearchClause($search);
     $sql .= $searchSql;
     $params = array_merge($params, $searchParams);
-    $sql .= $status === 'recently_deleted' ? ' ORDER BY deleted_at DESC' : ' ORDER BY submitted_at DESC';
+    if ($status === 'recently_deleted') {
+        $sql .= ' ORDER BY deleted_at DESC';
+    } elseif ($search === '' && in_array($status, ['all', '', 'pending', 'overdue'], true)) {
+        // Late and soon-due visits first, so they are not missed.
+        [$orderSql, $orderParams] = overdueRequestOrderSql();
+        $sql .= $orderSql;
+        $params = array_merge($params, $orderParams);
+    } else {
+        $sql .= ' ORDER BY submitted_at DESC';
+    }
 
     return [$sql, $params];
 }
@@ -5488,7 +5501,7 @@ function appointmentManageAwaitingAllDates(array $filters): bool
 
     $status = (string) ($filters['status'] ?? 'all');
 
-    return $status === 'all' || $status === '' || $status === 'scheduled';
+    return $status === 'all' || $status === '' || $status === 'scheduled' || $status === 'overdue';
 }
 
 function appointmentRevision(array $row, ?array $followUpPending = null): string
@@ -5514,7 +5527,7 @@ function appointmentRevision(array $row, ?array $followUpPending = null): string
 function appointmentsListFilters(array $input, ?PDO $pdo = null): array
 {
     $status = (string) ($input['status'] ?? 'all');
-    if (!in_array($status, ['all', 'scheduled', 'confirmed', 'completed', 'no_show', 'cancelled', 'all_appointments', 'recently_deleted', 'follow_ups'], true)) {
+    if (!in_array($status, ['all', 'scheduled', 'confirmed', 'completed', 'no_show', 'cancelled', 'all_appointments', 'recently_deleted', 'follow_ups', 'overdue'], true)) {
         $status = 'all';
     }
 
@@ -5616,7 +5629,11 @@ function fetchAppointmentsManageList(PDO $pdo, array $filters): array
         $params[] = $viewDate;
     }
 
-    if ($search !== '') {
+    if ($filterStatus === 'overdue') {
+        [$overdueSql, $overdueParams] = overdueAppointmentSql('a');
+        $sql .= ' AND ' . $overdueSql;
+        $params = array_merge($params, $overdueParams);
+    } elseif ($search !== '') {
         if ($filterStatus !== 'all' && $filterStatus !== '' && $filterStatus !== 'all_appointments') {
             $sql .= ' AND a.status = ?';
             $params[] = $filterStatus;
@@ -5766,6 +5783,10 @@ function documentRequestViewData(array $row): array
         'revision'         => documentRequestRevision($row),
         'notes'            => !empty($row['notes']) ? (string) $row['notes'] : null,
         'rejection_reason' => !empty($row['rejection_reason']) ? (string) $row['rejection_reason'] : null,
+        // Accept on a passed visit asks staff for a new schedule first.
+        'visit_passed'     => $statusKey === 'pending'
+            && visitScheduleHasPassed($row['appointment_date'] ?? null, $row['appointment_time'] ?? null),
+        'visit_alert'      => requestVisitAlert($row),
     ];
 }
 
@@ -5813,6 +5834,10 @@ function appointmentViewData(array $row, ?PDO $pdo = null): array
         'can_schedule_follow_up' => false,
         'follow_up'        => null,
         'follow_up_log'    => [],
+        // Confirm on a passed visit asks staff for a new schedule first.
+        'visit_passed'     => $statusKey === 'scheduled'
+            && visitScheduleHasPassed($row['appointment_date'] ?? null, $row['appointment_time'] ?? null),
+        'visit_alert'      => appointmentVisitAlert($row),
     ];
 
     $pendingFollowUp = null;
@@ -7062,8 +7087,13 @@ function notifyRequestStatusChange(
         $appointment['appointment_time'] ?? $row['appointment_time'] ?? null
     );
 
+    $rescheduleMode = $status === 'verified' ? visitRescheduleNotice() : null;
     $intro = match ($status) {
-        'verified'  => 'Your request has been verified, your pickup visit is confirmed, and your document is ready for pickup.',
+        'verified'  => match ($rescheduleMode) {
+            'new'   => 'Your request has been verified and your document is ready for pickup. Your original visit date had passed, so your visit was moved to a new schedule.',
+            'skip'  => 'Your request has been verified and your document is ready for pickup. Your original visit date had passed, so please visit the office on any working day during office hours.',
+            default => 'Your request has been verified, your pickup visit is confirmed, and your document is ready for pickup.',
+        },
         'ready'     => 'Good news - your document is ready for pickup and your visit remains confirmed.',
         'completed' => 'Your request has been completed.',
         'rejected'  => 'There is an update on your document request.',
@@ -7095,8 +7125,10 @@ function notifyRequestStatusChange(
     ];
     if ($status === 'verified' || $status === 'ready') {
         $details['Visit status'] = 'Confirmed';
-        if ($visitSchedule !== '-') {
-            $details['Scheduled visit'] = $visitSchedule;
+        if ($rescheduleMode === 'skip') {
+            $details['Visit'] = 'Any working day, during office hours';
+        } elseif ($visitSchedule !== '-') {
+            $details[$rescheduleMode === 'new' ? 'New schedule' : 'Scheduled visit'] = $visitSchedule;
         }
     }
     if ($status === 'rejected' && $effectiveReason !== null) {
@@ -7196,9 +7228,13 @@ function notifyAppointmentStatusChange(PDO $pdo, int $appointmentId, string $new
 
     $effectiveReason = normalizeStaffRejectionReason($rejectionReason ?? ($row['rejection_reason'] ?? null));
 
+    $rescheduleMode = $newStatus === 'confirmed' ? visitRescheduleNotice() : null;
+    $scheduleLabel = $rescheduleMode === 'new' ? 'New schedule' : 'Schedule';
     $details = [
         'Service'    => appointmentServiceLabel((string) $row['service_type']),
-        'Schedule'   => formatAppointmentEmailDisplay($row['appointment_date'] ?? null, $row['appointment_time'] ?? null),
+        $scheduleLabel => $rescheduleMode === 'skip'
+            ? 'Any working day, during office hours'
+            : formatAppointmentEmailDisplay($row['appointment_date'] ?? null, $row['appointment_time'] ?? null),
         'New status' => appointmentStatusLabel($newStatus),
     ];
     if ($newStatus === 'cancelled' && $effectiveReason !== null) {
@@ -7208,7 +7244,11 @@ function notifyAppointmentStatusChange(PDO $pdo, int $appointmentId, string $new
     $mail = [
         'heading'      => 'Appointment update',
         'name'         => personNameFromRow($row),
-        'intro'        => 'There is an update on your appointment.',
+        'intro'        => match ($rescheduleMode) {
+            'new'   => 'Your appointment is confirmed. Your original date had passed, so it was moved to a new schedule.',
+            'skip'  => 'Your appointment is confirmed. Your original date had passed, so please visit the office on any working day during office hours.',
+            default => 'There is an update on your appointment.',
+        },
         'code_label'   => 'Appointment code',
         'code'         => $row['appointment_code'],
         'details'      => $details,
@@ -8061,6 +8101,8 @@ function sendDueAppointmentReminders(PDO $pdo): int
         $sent += sendDueSmsVisitReminders($pdo);
         require_once __DIR__ . '/appointment_follow_up.php';
         $sent += sendDueFollowUpReminders($pdo);
+        // Off unless an administrator sets "Auto no-show after" in Settings.
+        runAutoNoShow($pdo);
     } catch (Throwable $e) {
         $failed = true;
         error_log('ALCROS appointment reminders failed: ' . $e->getMessage());
@@ -9127,3 +9169,5 @@ function reportCivilRecordExportRowValues(array $row, string $type): array
 }
 
 require_once __DIR__ . '/system_errors.php';
+
+require_once __DIR__ . '/visit_overdue.php';

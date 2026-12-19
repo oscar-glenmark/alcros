@@ -1,0 +1,263 @@
+/* Late requests / appointments: overdue banner, row tags, and the new-schedule popup. */
+
+/* ---------- Overdue banner above the overview cards ---------- */
+.visit-overdue-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.875rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid #fecdd3;
+    border-radius: 0.9rem;
+    background: #fff1f2;
+    color: #881337;
+}
+
+.visit-overdue-banner.is-clear {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #14532d;
+}
+
+.visit-overdue-banner__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    background: #e11d48;
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 800;
+}
+
+.visit-overdue-banner.is-clear .visit-overdue-banner__icon {
+    background: #16a34a;
+}
+
+.visit-overdue-banner__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.visit-overdue-banner__text strong {
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.visit-overdue-banner__text span {
+    opacity: 0.85;
+}
+
+.visit-overdue-banner__btn {
+    flex-shrink: 0;
+    padding: 0.45rem 0.85rem;
+    border-radius: 0.65rem;
+    background: #e11d48;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease;
+}
+
+.visit-overdue-banner__btn:hover {
+    background: #be123c;
+}
+
+.visit-overdue-banner__btn.is-active {
+    background: transparent;
+    border: 1px solid currentColor;
+    color: inherit;
+}
+
+@media (max-width: 640px) {
+    .visit-overdue-banner {
+        flex-wrap: wrap;
+    }
+}
+
+/* ---------- Row tag under the visit date ---------- */
+.visit-alert-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.3rem;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.visit-alert-tag::before {
+    content: '';
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: currentColor;
+}
+
+.visit-alert-tag--danger {
+    border: 1px solid #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.visit-alert-tag--warn {
+    border: 1px solid #fde68a;
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.manage-col-visit .visit-alert-tag {
+    display: flex;
+    width: max-content;
+}
+
+/* ---------- New schedule popup ---------- */
+.visit-reschedule-modal .alcros-confirm-modal__panel {
+    width: min(100%, 30rem);
+    max-height: calc(100vh - 2.5rem);
+    overflow-y: auto;
+}
+
+.visit-reschedule__body {
+    padding: 0 1.5rem 0.5rem;
+    text-align: left;
+}
+
+.visit-reschedule__old {
+    margin: 0 0 0.875rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+    background: #fff1f2;
+    color: #9f1239;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.visit-reschedule__label {
+    display: block;
+    margin-bottom: 0.3rem;
+    color: #475569;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.visit-reschedule__date {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    color: #0f172a;
+    font-size: 0.875rem;
+}
+
+.visit-reschedule__date:focus-visible {
+    border-color: #2563eb;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.visit-reschedule__day-note {
+    margin: 0.35rem 0 0;
+    color: #64748b;
+    font-size: 0.6875rem;
+}
+
+.visit-reschedule__slots {
+    margin-top: 0.875rem;
+    min-height: 3rem;
+}
+
+.visit-reschedule__group-title {
+    margin: 0.6rem 0 0.35rem;
+    color: #64748b;
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.visit-reschedule__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+    gap: 0.4rem;
+}
+
+.visit-reschedule__slot {
+    padding: 0.45rem 0.35rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.6rem;
+    background: #fff;
+    color: #1e293b;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.visit-reschedule__slot:hover {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.visit-reschedule__slot:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+}
+
+.visit-reschedule__slot.is-selected {
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #fff;
+}
+
+.visit-reschedule__empty,
+.visit-reschedule__loading,
+.visit-reschedule__error {
+    margin: 0;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+.visit-reschedule__error {
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.visit-reschedule__skip {
+    display: block;
+    width: 100%;
+    margin-top: 0.875rem;
+    padding: 0.5rem;
+    border: 1px dashed #cbd5e1;
+    border-radius: 0.75rem;
+    background: transparent;
+    color: #475569;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.visit-reschedule__skip:hover {
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.visit-reschedule__skip:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.25);
+}

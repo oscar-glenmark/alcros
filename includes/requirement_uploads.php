@@ -708,6 +708,101 @@ function requirementUploadOwnerContact(PDO $pdo, string $ownerType, int $ownerId
     return $row ?: null;
 }
 
+/**
+ * Owner holding the uploads for a staff screen: an appointment linked to a certificate request
+ * (same tracking code) uses the request's uploads.
+ *
+ * @return array{0: string, 1: int}|null
+ */
+function requirementUploadResolveOwnerForContext(PDO $pdo, string $context, int $id): ?array
+{
+    if ($context === 'request') {
+        $stmt = $pdo->prepare('SELECT id FROM document_requests WHERE id = ? LIMIT 1');
+        $stmt->execute([$id]);
+
+        return $stmt->fetchColumn() !== false ? [REQUIREMENT_UPLOAD_OWNER_REQUEST, $id] : null;
+    }
+
+    $stmt = $pdo->prepare('SELECT id, tracking_code FROM appointments WHERE id = ? LIMIT 1');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) {
+        return null;
+    }
+    $trackingCode = trim((string) ($row['tracking_code'] ?? ''));
+    if ($trackingCode !== '') {
+        $reqStmt = $pdo->prepare('SELECT id FROM document_requests WHERE tracking_code = ? ORDER BY id DESC LIMIT 1');
+        $reqStmt->execute([$trackingCode]);
+        $requestId = $reqStmt->fetchColumn();
+        if ($requestId !== false) {
+            return [REQUIREMENT_UPLOAD_OWNER_REQUEST, (int) $requestId];
+        }
+    }
+
+    return [REQUIREMENT_UPLOAD_OWNER_APPOINTMENT, $id];
+}
+
+/**
+ * Documents are reviewed only before the decision: while a request is Pending or an appointment
+ * is awaiting confirmation. After Accept / Confirm (or a close) they are view only.
+ */
+function requirementUploadReviewLocked(string $ownerType, string $status): bool
+{
+    if ($ownerType === REQUIREMENT_UPLOAD_OWNER_REQUEST) {
+        return normalizeRequestStatus($status) !== 'pending';
+    }
+
+    return !in_array($status, ['scheduled', 'pending'], true);
+}
+
+function requirementUploadLockMessage(string $ownerType): string
+{
+    return $ownerType === REQUIREMENT_UPLOAD_OWNER_REQUEST
+        ? 'Documents are locked because this request was already accepted or closed.'
+        : 'Documents are locked because this appointment was already confirmed or closed.';
+}
+
+/** Uploaded documents not accepted yet (Not reviewed or Needs re-upload). Documents never uploaded do not count. */
+function requirementUploadOpenCount(PDO $pdo, string $ownerType, int $ownerId): int
+{
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) FROM citizen_requirement_uploads
+         WHERE owner_type = ? AND owner_id = ? AND file_path IS NOT NULL AND file_path <> '' AND status <> 'accepted'"
+    );
+    $stmt->execute([$ownerType, $ownerId]);
+
+    return (int) $stmt->fetchColumn();
+}
+
+/**
+ * Accept Request / Confirm appointment: every uploaded document must be accepted first.
+ * Returns the message to show, or null when the action may go ahead. Call outside a transaction.
+ */
+function requirementUploadAcceptBlockMessage(PDO $pdo, string $context, int $id): ?string
+{
+    try {
+        $owner = requirementUploadResolveOwnerForContext($pdo, $context, $id);
+        if ($owner === null) {
+            return null;
+        }
+        [$ownerType, $ownerId] = $owner;
+        ensureRequirementUploadsTable($pdo);
+        requirementUploadEnsureIdRows($pdo, $ownerType, $ownerId);
+        $open = requirementUploadOpenCount($pdo, $ownerType, $ownerId);
+    } catch (Throwable $e) {
+        error_log('ALCROS requirement accept check: ' . $e->getMessage());
+
+        return null;
+    }
+    if ($open === 0) {
+        return null;
+    }
+    $what = $context === 'request' ? 'accepting this request' : 'confirming this appointment';
+
+    return 'Please accept all documents before ' . $what . '. '
+        . $open . ' document' . ($open === 1 ? ' is' : 's are') . ' still not accepted.';
+}
+
 /** Re-upload is allowed only while the request / appointment is still open. */
 function requirementUploadOwnerIsOpen(string $ownerType, array $contact): bool
 {

@@ -587,3 +587,9 @@
         0 8px 24px -8px rgba(15, 23, 42, 0.08);
     overflow: hidden;
 }
+
+.alcros-notif-item--overdue .alcros-notif-item__icon {
+    background: #ffe4e6;
+    color: #e11d48;
+    border-color: #fecdd3;
+}

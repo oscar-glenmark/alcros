@@ -561,6 +561,7 @@ function enrichStaffPortalNotification(array $item): array
             'queue'           => 'Open Live queue →',
             'appointment'     => 'Open Appointments →',
             'requirement_reupload' => 'Open to review →',
+            'overdue'         => 'Open overdue list →',
             'system'          => 'View details →',
             default           => 'Open →',
         };
@@ -712,7 +713,7 @@ function documentTypeLabelsMap(): array
 /** Citizen operations - Staff inbox only (not email/SMS/cron system alerts). */
 function staffPortalOperationalNotificationTypes(): array
 {
-    return ['pending_request', 'ready_pickup', 'queue', 'appointment', 'requirement_reupload'];
+    return ['pending_request', 'ready_pickup', 'queue', 'appointment', 'requirement_reupload', 'overdue'];
 }
 
 function staffPortalNotificationIsSystemAlert(array $item): bool
@@ -889,6 +890,7 @@ function fetchNotifications(PDO $pdo, int $limit = 20): array
     }
 
     $items = array_merge($items, fetchRequirementReuploadNotifications($pdo));
+    $items = array_merge($items, fetchOverdueNotifications($pdo));
 
     $items = filterStaffPortalNotifications($items, false);
 
@@ -956,5 +958,7 @@ function fetchSidebarActionCounts(PDO $pdo): array
     return [
         'pending_requests'     => countPendingDocumentRequests($pdo),
         'pending_appointments' => countPendingAppointments($pdo),
+        'overdue_requests'     => countOverdueRequests($pdo),
+        'overdue_appointments' => countOverdueAppointments($pdo),
     ];
 }

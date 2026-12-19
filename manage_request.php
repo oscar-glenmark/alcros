@@ -19,7 +19,7 @@ ensurePrintTables($pdo);
 
 function manageRequestStatusFilters(): array
 {
-    return ['all', 'pending', 'ready', 'rejected', 'completed', 'no_show', 'all_requests', 'recently_deleted'];
+    return ['all', 'pending', 'ready', 'rejected', 'completed', 'no_show', 'all_requests', 'recently_deleted', 'overdue'];
 }
 
 function manageRequestsRedirectFilters(): array
@@ -127,10 +127,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirectWithAuth('manage_request.php', array_filter($filters, static fn ($value) => $value !== '' && $value !== 'all'));
             }
         }
-        if (updateDocumentRequestStatus($pdo, $id, $status, false, $rejectionReason)) {
+        if ($status === 'verified' && ($docsBlock = requirementUploadAcceptBlockMessage($pdo, 'request', $id)) !== null) {
+            if ($isAjax) {
+                manageRequestJsonResponse(false, $docsBlock);
+            }
+            manageRequestsFlashSet('error', $docsBlock);
+            redirectWithAuth('manage_request.php', array_filter($filters, static fn ($value) => $value !== '' && $value !== 'all'));
+        }
+        // Visit date already passed: staff pick a new schedule (or "any working day") first.
+        $rescheduleUndo = null;
+        if ($status === 'verified' && ($rescheduleError = visitReschedulePrepare($pdo, 'request', $id, $rescheduleUndo)) !== null) {
+            if ($isAjax) {
+                manageRequestJsonResponse(false, $rescheduleError);
+            }
+            manageRequestsFlashSet('error', $rescheduleError);
+            redirectWithAuth('manage_request.php', array_filter($filters, static fn ($value) => $value !== '' && $value !== 'all'));
+        }
+        $rescheduleMode = $status === 'verified' ? visitRescheduleNotice() : null;
+        $statusSaved = updateDocumentRequestStatus($pdo, $id, $status, false, $rejectionReason);
+        if ($statusSaved) {
+            visitRescheduleCommitLog();
+            visitRescheduleNotice(null, true);
+        } else {
+            visitRescheduleRollback($rescheduleUndo);
+        }
+        if ($statusSaved) {
             clearStaffResourceLock($pdo, STAFF_LOCK_TYPE_REQUEST, $id);
             $responseOk = true;
-            if ($status === 'verified') {
+            if ($status === 'verified' && $rescheduleMode === 'new') {
+                $responseMessage = 'Request accepted with a new visit schedule - moved to Ready for Pickup.';
+            } elseif ($status === 'verified' && $rescheduleMode === 'skip') {
+                $responseMessage = 'Request accepted - the citizen was told to visit on any working day.';
+            } elseif ($status === 'verified') {
                 $responseMessage = 'Request accepted - moved to Ready for Pickup. Print the certificate when ready.';
             } elseif ($status === 'completed') {
                 $responseMessage = 'Request marked completed - document claimed by citizen.';
@@ -299,8 +327,10 @@ $filterLabels = [
     'no_show'          => 'No-Show',
     'all_requests'     => 'All Requests',
     'recently_deleted' => 'Recently Deleted',
+    'overdue'          => 'Overdue Requests',
 ];
 $currentFilterLabel = $filterLabels[$filterStatus] ?? 'Pending Request';
+$overdueRequestCount = countOverdueRequests($pdo);
 $resultCount = count($requests);
 $showSidePanel = !in_array($filterStatus, ['ready', 'no_show', 'recently_deleted'], true);
 $isRecentlyDeletedView = $filterStatus === 'recently_deleted';
@@ -334,6 +364,12 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
                         : 'Overview' ?></h2>
                     <p class="manage-section__hint">Click a card to filter the list below</p>
                 </div>
+                <?= visitOverdueBannerHtml(
+                    $overdueRequestCount,
+                    'request',
+                    buildAuthUrl('manage_request.php', ['status' => 'overdue']) . '#manageRequestsBody',
+                    $filterStatus === 'overdue'
+                ) ?>
                 <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
                 <?php foreach ($statCards as $card):
                     $cardFilter = $card['filter'];
@@ -526,7 +562,7 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
                             </td>
                             <td class="manage-col-certificate"><span class="manage-doc-type"><?= htmlspecialchars(documentTypeLabel($req['document_type'])) ?></span></td>
                             <td class="manage-col-requirements"><?= requirementUploadBadgeHtml($requestReqUploadSummaries[(int) $req['id']] ?? null, 'request', (int) $req['id']) ?></td>
-                            <td class="manage-col-visit"><?= manageTableDateTimeHtml($req['appointment_date'] ?? null, $req['appointment_time'] ?? null) ?></td>
+                            <td class="manage-col-visit"><?= manageTableDateTimeHtml($req['appointment_date'] ?? null, $req['appointment_time'] ?? null) ?><?= visitAlertTagHtml(requestVisitAlert($req)) ?></td>
                             <?php if ($isRecentlyDeletedView): ?>
                             <td class="manage-col-submitted"><?= !empty($req['deleted_at']) ? manageTableDateTimeHtml($req['deleted_at']) : manageTableDateTimeHtml(null) ?></td>
                             <?php endif; ?>
@@ -781,6 +817,7 @@ $showVisitLateNoShowColumn = $filterStatus === 'ready';
     <?= scriptTag('core/staff-id-view.js') ?>
     <?= scriptTag('admin/id-preview.js') ?>
     <?= scriptTag('admin/requirement-uploads.js') ?>
+    <?= scriptTag('admin/visit-reschedule.js') ?>
     <?= scriptTag('core/page-config.js') ?>
     <?= scriptTag('core/admin-search.js') ?>
     <?= scriptTag('core/manage-list-search.js') ?>

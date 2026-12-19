@@ -595,11 +595,18 @@ function notifyRequestStatusSms(
     $visitDate = $appointment['appointment_date'] ?? $row['appointment_date'] ?? null;
     $visitTime = $appointment['appointment_time'] ?? $row['appointment_time'] ?? null;
     $visit = smsVisitShort($visitDate, $visitTime);
+    $rescheduleMode = $status === 'verified' && function_exists('visitRescheduleNotice') ? visitRescheduleNotice() : null;
+    $visitLine = $visit !== '' ? 'Visit ' . $visit . '.' : '';
+    if ($rescheduleMode === 'new' && $visit !== '') {
+        $visitLine = 'New visit schedule: ' . $visit . '.';
+    } elseif ($rescheduleMode === 'skip') {
+        $visitLine = 'Visit any working day.';
+    }
     $segments = [
         smsCitizenGreeting($row),
         $doc . ' ready for pickup.',
         'Code ' . $code . '.',
-        $visit !== '' ? 'Visit ' . $visit . '.' : '',
+        $visitLine,
         'Bring valid ID.',
     ];
     // The "Ready for pickup" email (sent at the same time) has the fees and required documents.
@@ -903,11 +910,18 @@ function notifyAppointmentStatusSms(PDO $pdo, int $appointmentId, string $newSta
 
     $code = (string) ($row['appointment_code'] ?? '');
     $visit = smsVisitShort($row['appointment_date'] ?? null, $row['appointment_time'] ?? null);
+    $rescheduleMode = function_exists('visitRescheduleNotice') ? visitRescheduleNotice() : null;
+    $visitLine = $visit !== '' ? $visit . '.' : '';
+    if ($rescheduleMode === 'new' && $visit !== '') {
+        $visitLine = 'New schedule: ' . $visit . '.';
+    } elseif ($rescheduleMode === 'skip') {
+        $visitLine = 'Visit any working day.';
+    }
     $message = smsComposeStandaloneAppointmentMessage($row, [
         smsCitizenGreeting($row),
         'Appointment confirmed.',
         'Code ' . $code . '.',
-        $visit !== '' ? $visit . '.' : '',
+        $visitLine,
     ]);
 
     return citizenSmsNotifyResult(sendCitizenSms((string) $row['phone'], $message, 'appointment_confirmed', $code));
